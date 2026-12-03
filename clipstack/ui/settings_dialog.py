@@ -31,6 +31,12 @@ from ..i18n import i18n
 from ..theme_manager import theme_manager
 from .widgets.toggle_switch import ToggleSwitch
 from .settings_chrome import (
+    make_browse_button,
+    _plus_icon,
+    theme_preview_pixmap,
+    more_themes_pixmap,
+    ThemeTile,
+    _folder_icon,
     build_settings_style,
     settings_palette,
     SettingsCloseButton,
@@ -49,7 +55,7 @@ _NAV_META = [
     ("video", "settings.tab.video", "Video", "settings.page.video.sub", "Ekran kayıt tercihleri"),
     ("reminders", "settings.tab.reminders", "Hatırlatmalar", "settings.page.reminders.sub", "Bildirim ve hatırlatma tercihleri"),
     ("sync", "settings.tab.sync", "Senkronizasyon", "settings.page.sync.sub", "Yedekleme, bulut ve paylaşım"),
-    ("tray", "settings.tab.tray", "Tepsi & Bildirimler", "settings.page.tray.sub", "Sistem tepsisi ve bildirim ikonları"),
+    ("tray", "settings.tab.tray", "Sistem Tepsisi", "settings.page.tray.sub", "Tepsi ikonu ve bildirimler"),
     ("about", "settings.tab.about", "Hakkında", "settings.page.about.sub", "Uygulama bilgisi ve güncellemeler"),
 ]
 
@@ -68,16 +74,20 @@ LANG_MAP: Dict[str, str] = {
 }
 
 THEMES = [
-    ("default", "Default (Blue)"),
-    ("dark", "Dark (Black)"),
-    ("light", "Light (White)"),
-    ("purple", "Purple"),
-    ("cyberpunk", "🌆 Cyberpunk"),
-    ("sunset", "🌅 Sunset"),
-    ("matrix", "💚 Matrix"),
-    ("ocean", "🌊 Ocean"),
-    ("retro", "🎮 Retro (XP)"),
+    ("default", "Varsayılan"),
+    ("dark", "Koyu"),
+    ("graphite", "Grafit"),
+    ("black", "Mono"),
+    ("light", "Açık"),
+    ("purple", "Mor"),
+    ("cyberpunk", "Cyberpunk"),
+    ("sunset", "Gün Batımı"),
+    ("matrix", "Matrix"),
 ]
+
+# Tema seçimi kartlarla mı (True) yoksa eski açılır listeyle mi (False) yapılsın.
+# Kart tasarımı beğenilmezse bunu False yapmak eski hale döndürür.
+THEME_PICKER_CARDS = True
 
 
 class GoogleDriveStatusThread(QThread):
@@ -398,6 +408,19 @@ class SettingsDialog(QDialog):
         self.txt_hotkey_paste.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_paste_last", ""))))
         self.btn_clear_hk_paste = QPushButton()
 
+        self.txt_hotkey_paste_cycle = KeyCaptureLineEdit()
+        self.txt_hotkey_paste_cycle.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_paste_cycle", "ctrl+alt+v"))))
+        self.btn_clear_hk_paste_cycle = QPushButton()
+
+        self.txt_hotkey_paste_picker = KeyCaptureLineEdit()
+        self.txt_hotkey_paste_picker.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_paste_picker", "alt+shift+v"))))
+        self.btn_clear_hk_paste_picker = QPushButton()
+
+        self.spn_quick_paste_count = QSpinBox()
+        self.spn_quick_paste_count.setRange(2, 20)
+        self.spn_quick_paste_count.setValue(int(settings.get("quick_paste_count", 5) or 5))
+        self.spn_quick_paste_count.setFixedWidth(190)
+
         self.txt_hotkey_quick_note = KeyCaptureLineEdit()
         self.txt_hotkey_quick_note.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_quick_note", ""))))
         self.btn_clear_hk_quick_note = QPushButton()
@@ -448,6 +471,21 @@ class SettingsDialog(QDialog):
             self._tr("settings.general.hotkey_paste.desc", "Son kopyalanan içeriği doğrudan yapıştır."),
             _hk_control(self.txt_hotkey_paste, self.btn_clear_hk_paste),
         )
+        self._row_hotkey_paste_cycle = SettingRow(
+            self._tr("settings.general.hotkey_paste_cycle.label", "Hızlı yapıştır (döngü)"),
+            self._tr("settings.general.hotkey_paste_cycle.desc", "Değiştirici tuşları basılı tutup son tuşa tekrar basarak önceki kopyalara geçin; bırakınca yapıştırılır."),
+            _hk_control(self.txt_hotkey_paste_cycle, self.btn_clear_hk_paste_cycle),
+        )
+        self._row_hotkey_paste_picker = SettingRow(
+            self._tr("settings.general.hotkey_paste_picker.label", "Yapıştırma menüsü"),
+            self._tr("settings.general.hotkey_paste_picker.desc", "İmlecin yanında son kopyaları listeler; yön tuşları, fare veya 1-9 ile seçin."),
+            _hk_control(self.txt_hotkey_paste_picker, self.btn_clear_hk_paste_picker),
+        )
+        self._row_quick_paste_count = SettingRow(
+            self._tr("settings.general.quick_paste_count.label", "Hızlı yapıştırmada öğe sayısı"),
+            self._tr("settings.general.quick_paste_count.desc", "Döngüde ve menüde gösterilecek son kopya sayısı."),
+            self.spn_quick_paste_count,
+        )
         self._row_hotkey_quick_note = SettingRow(
             self._tr("settings.general.hotkey_quick_note.label", "Hızlı not al"),
             self._tr("settings.general.hotkey_quick_note.desc", "Hızlı not penceresini aç."),
@@ -473,6 +511,9 @@ class SettingsDialog(QDialog):
         form_g.addWidget(self._row_lang)
         form_g.addWidget(self._row_hotkey)
         form_g.addWidget(self._row_hotkey_paste)
+        form_g.addWidget(self._row_hotkey_paste_cycle)
+        form_g.addWidget(self._row_hotkey_paste_picker)
+        form_g.addWidget(self._row_quick_paste_count)
         form_g.addWidget(self._row_hotkey_quick_note)
         form_g.addWidget(self._row_hotkey_screenshot)
         form_g.addWidget(self._row_hotkey_ocr)
@@ -480,13 +521,26 @@ class SettingsDialog(QDialog):
         form_g.addStretch(1)
 
         # ---- Appearance ----
-        appearance_inner = QVBoxLayout(self.tab_appearance)
+        appearance_scroll = QScrollArea(self.tab_appearance)
+        appearance_scroll.setWidgetResizable(True)
+        appearance_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        appearance_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        appearance_content = QWidget()
+        appearance_content.setObjectName("SettingsPage")
+        appearance_inner = QVBoxLayout(appearance_content)
         appearance_inner.setContentsMargins(0, 0, 31, 8)
         appearance_inner.setSpacing(0)
+        appearance_scroll.setWidget(appearance_content)
+        appearance_page_l = QVBoxLayout(self.tab_appearance)
+        appearance_page_l.setContentsMargins(0, 0, 0, 0)
+        appearance_page_l.addWidget(appearance_scroll)
         self.cmb_theme = QComboBox()
         self.cmb_theme.setMinimumWidth(180)
         for key, label in THEMES:
             self.cmb_theme.addItem(label, key)
+        from ..theme_presets import EXTRA_THEMES
+        for preset in EXTRA_THEMES:
+            self.cmb_theme.addItem(preset.name, preset.key)
         self.cmb_theme.setCurrentIndex(max(0, self.cmb_theme.findData(settings.get("theme", "default"))))
         self.tgl_animations = ToggleSwitch(checked=bool(settings.get("animations", True)))
         self._row_theme = SettingRow(
@@ -499,12 +553,42 @@ class SettingsDialog(QDialog):
             self._tr("settings.appearance.animations.desc", "Geçiş ve mikro animasyonları göster."),
             self.tgl_animations,
         )
-        appearance_inner.addWidget(self._row_theme)
+        # Yazı tipi
+        self.cmb_font = QComboBox()
+        self.cmb_font.setMinimumWidth(220)
+        self.cmb_font.setMaxVisibleItems(16)
+        self._populate_font_combo(str(settings.get("ui_font_family", "") or ""))
+        self._row_font = SettingRow(
+            self._tr("settings.appearance.font", "Yazı tipi"),
+            self._tr("settings.appearance.font.desc", "Arayüzde kullanılacak yazı tipi. Ayarlar kapanınca uygulanır."),
+            self.cmb_font,
+        )
+
+        if THEME_PICKER_CARDS:
+            # Açılır liste görünmez veri deposu olur; seçim kartlarla yapılır
+            self.cmb_theme.hide()
+            self.cmb_theme.setParent(self.tab_appearance)  # sahipsiz kalıp pencere olarak açılmasın
+            self.cmb_theme.hide()
+            self._row_theme.set_texts(
+                self._tr("settings.appearance.theme", "Tema"),
+                self._tr("settings.appearance.theme.desc", "Uygulama renk teması."),
+            )
+            self._row_theme.divider.hide()
+            appearance_inner.addWidget(self._row_theme)
+            appearance_inner.addWidget(self._build_theme_grid())
+            theme_div = QFrame()
+            theme_div.setObjectName("SettingRowDivider")
+            appearance_inner.addWidget(theme_div)
+        else:
+            appearance_inner.addWidget(self._row_theme)
+        appearance_inner.addWidget(self._row_font)
         appearance_inner.addWidget(self._row_animations)
 
         # Toplu silme
         self.btn_bulk_delete = QPushButton("Toplu silme…")
-        self.btn_bulk_delete.setMinimumHeight(34)
+        self.btn_bulk_delete.setObjectName("SecurityActionButton")
+        self.btn_bulk_delete.setFixedHeight(30)
+        self.btn_bulk_delete.setMaximumWidth(108)
         self.btn_bulk_delete.clicked.connect(self._open_bulk_delete)
         self._row_bulk_delete = SettingRow(
             "Silme işlemleri",
@@ -818,8 +902,7 @@ class SettingsDialog(QDialog):
         self.txt_external_images_path.setText(settings.get("external_images_path", ""))
         self.txt_external_images_path.setEnabled(self.tgl_save_images_externally.isChecked())
         self.txt_external_images_path.setFixedWidth(220)
-        self.btn_browse_images_path = QPushButton("...")
-        self.btn_browse_images_path.setFixedSize(38, 30)
+        self.btn_browse_images_path = make_browse_button("Klasör seç")
         self.btn_browse_images_path.setEnabled(self.tgl_save_images_externally.isChecked())
         self.btn_browse_images_path.clicked.connect(self._browse_images_folder)
         form_s.addWidget(SettingRow(
@@ -866,8 +949,7 @@ class SettingsDialog(QDialog):
         self.txt_tesseract_path.setPlaceholderText("Boş bırakılırsa otomatik bulunur")
         self.txt_tesseract_path.setEnabled(self.tgl_ocr.isChecked())
         self.txt_tesseract_path.setFixedWidth(220)
-        self.btn_browse_tesseract = QPushButton("...")
-        self.btn_browse_tesseract.setFixedSize(38, 30)
+        self.btn_browse_tesseract = make_browse_button("Dosya seç")
         self.btn_browse_tesseract.setEnabled(self.tgl_ocr.isChecked())
         self.btn_browse_tesseract.clicked.connect(self._browse_tesseract_path)
         form_s.addWidget(SettingRow(
@@ -930,9 +1012,7 @@ class SettingsDialog(QDialog):
         self.txt_video_save_path.setReadOnly(True)
         save_path_layout.addWidget(self.txt_video_save_path)
         
-        self.btn_browse_video_path = QPushButton("📂")
-        self.btn_browse_video_path.setFixedWidth(40)
-        self.btn_browse_video_path.setToolTip("Kaydetme klasörünü seç")
+        self.btn_browse_video_path = make_browse_button("Kaydetme klasörünü seç")
         self.btn_browse_video_path.clicked.connect(self._browse_video_save_path)
         save_path_layout.addWidget(self.btn_browse_video_path)
         
@@ -996,6 +1076,9 @@ class SettingsDialog(QDialog):
         self.txt_hotkey_video_record = KeyCaptureLineEdit()
         self.txt_hotkey_video_record.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_video_record", ""))))
         self.btn_clear_hk_video_record = QPushButton()
+        self.btn_clear_hk_video_record.setObjectName("ClearIconButton")
+        self.btn_clear_hk_video_record.setFixedSize(30, 30)
+        self.btn_clear_hk_video_record.setToolTip("Temizle")
         try:
             reset_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_LineEditClearButton)
             self.btn_clear_hk_video_record.setIcon(reset_icon)
@@ -1011,6 +1094,9 @@ class SettingsDialog(QDialog):
         self.txt_hotkey_instant_replay = KeyCaptureLineEdit()
         self.txt_hotkey_instant_replay.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_instant_replay", ""))))
         self.btn_clear_hk_instant_replay = QPushButton()
+        self.btn_clear_hk_instant_replay.setObjectName("ClearIconButton")
+        self.btn_clear_hk_instant_replay.setFixedSize(30, 30)
+        self.btn_clear_hk_instant_replay.setToolTip("Temizle")
         try:
             reset_icon2 = self.style().standardIcon(QStyle.StandardPixmap.SP_LineEditClearButton)
             self.btn_clear_hk_instant_replay.setIcon(reset_icon2)
@@ -1094,10 +1180,20 @@ class SettingsDialog(QDialog):
         if idx < 0:
             idx = 0
         self.cmb_tray.setCurrentIndex(idx)
-        form_t.addRow(self._tr("settings.tray.icon", "Tepsi ikonu"), self.cmb_tray)
-
-        self.btn_preview = QPushButton()
-        form_t.addRow("", self.btn_preview)
+        # Açılır liste görünmez veri deposu olarak kalır; seçim kartlarla yapılır
+        self.cmb_tray.hide()
+        self.btn_preview = QPushButton()  # eski referanslar için, gösterilmez
+        self.btn_preview.hide()
+        self._row_tray_icon = SettingRow(
+            self._tr("settings.tray.icon", "Tepsi ikonu"),
+            self._tr("settings.tray.icon.desc", "Görev çubuğundaki simgeyi seç."),
+        )
+        self._row_tray_icon.divider.hide()
+        lay_t.addWidget(self._row_tray_icon)
+        lay_t.addWidget(self._build_tray_icon_grid())
+        tray_div = QFrame()
+        tray_div.setObjectName("SettingRowDivider")
+        lay_t.addWidget(tray_div)
 
         self.tgl_tray_notifications = ToggleSwitch(checked=bool(settings.get("tray_notifications", True)))
         form_t.addRow(self._tr("settings.tray.notifications", "Tepsi bildirimlerini göster"), self.tgl_tray_notifications)
@@ -1123,6 +1219,34 @@ class SettingsDialog(QDialog):
         self.tgl_show_popup = ToggleSwitch(checked=self._last_app_popup_choice)
         self.tgl_show_popup.onToggled(self._on_show_popup_toggle)
         form_r.addRow(self._tr("settings.reminders.show_popup", "Popup pencere göster"), self.tgl_show_popup)
+
+        # Popup konumu + giriş animasyonu + önizleme
+        from .reminder_notification import POSITIONS, ANIMATIONS, DEFAULT_POSITION, DEFAULT_ANIMATION
+        self.cmb_popup_position = QComboBox()
+        self.cmb_popup_position.setMinimumHeight(36)
+        for key, label in POSITIONS:
+            self.cmb_popup_position.addItem(label, key)
+        idx = self.cmb_popup_position.findData(settings.get("reminder_popup_position", DEFAULT_POSITION))
+        self.cmb_popup_position.setCurrentIndex(max(0, idx))
+        form_r.addRow(self._tr("settings.reminders.popup_position", "Popup konumu"), self.cmb_popup_position)
+
+        anim_layout = QHBoxLayout()
+        anim_layout.setSpacing(8)
+        anim_layout.setContentsMargins(0, 0, 0, 0)
+        self.cmb_popup_animation = QComboBox()
+        self.cmb_popup_animation.setMinimumHeight(36)
+        for key, label in ANIMATIONS:
+            self.cmb_popup_animation.addItem(label, key)
+        idx = self.cmb_popup_animation.findData(settings.get("reminder_popup_animation", DEFAULT_ANIMATION))
+        self.cmb_popup_animation.setCurrentIndex(max(0, idx))
+        self.btn_preview_popup = QPushButton(self._tr("settings.reminders.preview_popup", "Önizle"))
+        self.btn_preview_popup.setMinimumHeight(36)
+        self.btn_preview_popup.setCursor(Qt.PointingHandCursor)
+        self.btn_preview_popup.setProperty("class", "accent")
+        self.btn_preview_popup.clicked.connect(self._preview_reminder_popup)
+        anim_layout.addWidget(self.cmb_popup_animation, 1)
+        anim_layout.addWidget(self.btn_preview_popup)
+        form_r.addRow(self._tr("settings.reminders.popup_animation", "Giriş animasyonu"), anim_layout)
 
         # Ses etkin
         self.tgl_sound = ToggleSwitch(checked=bool(settings.get("reminder_sound_enabled", True)))
@@ -1226,108 +1350,75 @@ class SettingsDialog(QDialog):
         sync_layout.setContentsMargins(0, 0, 0, 0)
         sync_layout.addWidget(sync_scroll)
         
-        # Export/Import Başlık
-        export_header = QLabel("<b>📦 Veri Aktarımı</b>")
-        form_sync.addRow(export_header)
-        
-        # Export butonları
-        export_btns = QHBoxLayout()
-        export_btns.setSpacing(8)
-        
-        self.btn_export_json = QPushButton("📤 JSON Olarak Dışa Aktar")
-        self.btn_export_json.setMinimumHeight(36)
-        self.btn_export_json.setCursor(Qt.PointingHandCursor)
-        self.btn_export_json.clicked.connect(self._export_to_json)
-        export_btns.addWidget(self.btn_export_json)
-        
-        self.btn_import_json = QPushButton("📥 JSON'dan İçe Aktar")
-        self.btn_import_json.setMinimumHeight(36)
-        self.btn_import_json.setCursor(Qt.PointingHandCursor)
-        self.btn_import_json.clicked.connect(self._import_from_json)
-        export_btns.addWidget(self.btn_import_json)
-        
-        form_sync.addRow("", export_btns)
-        
-        # Export Info
-        export_info = QLabel("ℹ️ JSON formatında tüm pano geçmişi, notlar, hatırlatmalar ve snippet'ler dışa aktarılır.")
-        export_info.setWordWrap(True)
-        export_info.setStyleSheet("color: #666; font-size: 11px;")
-        form_sync.addRow("", export_info)
-        
-        # Ayırıcı
-        form_sync.addRow(QLabel(""))
-        
-        # Cloud Sync Başlık
-        cloud_header = QLabel("<b>☁️ Bulut Senkronizasyonu</b>")
-        form_sync.addRow(cloud_header)
-        
-        # Google Drive
-        gdrive_layout = QHBoxLayout()
-        gdrive_layout.setSpacing(8)
-        
-        self.btn_gdrive_connect = QPushButton("🔗 Google Drive Bağla")
-        self.btn_gdrive_connect.setMinimumHeight(36)
-        self.btn_gdrive_connect.setCursor(Qt.PointingHandCursor)
-        self.btn_gdrive_connect.clicked.connect(self._connect_google_drive)
-        gdrive_layout.addWidget(self.btn_gdrive_connect)
-        
-        self.lbl_gdrive_status = QLabel("❌ Bağlı değil")
-        self.lbl_gdrive_status.setStyleSheet("color: #888;")
-        gdrive_layout.addWidget(self.lbl_gdrive_status)
-        gdrive_layout.addStretch()
-        
-        form_sync.addRow("Google Drive:", gdrive_layout)
-        
-        # Otomatik sync
-        self.tgl_auto_sync = ToggleSwitch(checked=bool(settings.get("auto_sync_enabled", False)))
-        self.tgl_auto_sync.setEnabled(False)  # Bağlı değilken devre dışı
-        form_sync.addRow("Otomatik senkronizasyon:", self.tgl_auto_sync)
-        
-        # Sync sıklığı
-        self.cmb_sync_interval = QComboBox()
-        self.cmb_sync_interval.setMinimumHeight(36)
-        self.cmb_sync_interval.addItem("Her 5 dakikada", 5)
-        self.cmb_sync_interval.addItem("Her 15 dakikada", 15)
-        self.cmb_sync_interval.addItem("Her 30 dakikada", 30)
-        self.cmb_sync_interval.addItem("Her saat", 60)
-        self.cmb_sync_interval.setEnabled(False)
-        sync_interval = settings.get("sync_interval_minutes", 15)
-        idx = self.cmb_sync_interval.findData(sync_interval)
-        if idx >= 0:
-            self.cmb_sync_interval.setCurrentIndex(idx)
-        form_sync.addRow("Senkronizasyon sıklığı:", self.cmb_sync_interval)
-        
-        # Son sync
-        self.lbl_last_sync = QLabel("Son senkronizasyon: Hiç")
-        self.lbl_last_sync.setStyleSheet("color: #888; font-size: 11px;")
-        form_sync.addRow("", self.lbl_last_sync)
-        
-        # Manuel sync
-        self.btn_sync_now = QPushButton("🔄 Şimdi Senkronize Et")
-        self.btn_sync_now.setMinimumHeight(36)
+        def _sync_action_button(text: str, slot) -> QPushButton:
+            btn = QPushButton(text)
+            btn.setObjectName("SettingsActionButton")
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.setFixedHeight(30)
+            btn.setMinimumWidth(96)
+            btn.clicked.connect(slot)
+            return btn
+
+        # Veri aktarımı
+        form_sync.addRow(QLabel(f"<b>{self._tr('settings.sync.section.transfer', 'Veri aktarımı')}</b>"))
+
+        self.btn_export_json = _sync_action_button(self._tr("settings.sync.export.button", "Dışa aktar"), self._export_to_json)
+        form_sync.addRow(SettingRow(
+            self._tr("settings.sync.export.label", "Yedek dosyası oluştur"),
+            self._tr(
+                "settings.sync.export.desc",
+                "Pano geçmişi, notlar, hatırlatmalar, snippet'ler, listeler ve çizimler tek bir JSON dosyasına kaydedilir.",
+            ),
+            self.btn_export_json,
+        ))
+
+        self.btn_import_json = _sync_action_button(self._tr("settings.sync.import.button", "İçe aktar"), self._import_from_json)
+        form_sync.addRow(SettingRow(
+            self._tr("settings.sync.import.label", "Yedekten geri yükle"),
+            self._tr(
+                "settings.sync.import.desc",
+                "Daha önce dışa aktarılmış bir JSON yedeğindeki öğeleri bu cihaza geri yükler.",
+            ),
+            self.btn_import_json,
+        ))
+
+        # Google Drive yedekleme
+        form_sync.addRow(QLabel(f"<b>{self._tr('settings.sync.section.cloud', 'Google Drive yedekleme')}</b>"))
+
+        self.btn_gdrive_connect = _sync_action_button(self._tr("settings.sync.gdrive.connect", "Bağlan"), self._connect_google_drive)
+        self._row_gdrive = SettingRow(
+            self._tr("settings.sync.gdrive.label", "Google Drive hesabı"),
+            self._tr("settings.sync.gdrive.checking", "Bağlantı durumu kontrol ediliyor…"),
+            self.btn_gdrive_connect,
+        )
+        self.lbl_gdrive_status = self._row_gdrive.desc_label
+        form_sync.addRow(self._row_gdrive)
+
+        self.btn_sync_now = _sync_action_button(self._tr("settings.sync.backup_now.button", "Yedekle"), self._sync_now)
         self.btn_sync_now.setEnabled(False)
-        self.btn_sync_now.setCursor(Qt.PointingHandCursor)
-        self.btn_sync_now.clicked.connect(self._sync_now)
-        form_sync.addRow("", self.btn_sync_now)
-        
-        # Ayırıcı
-        form_sync.addRow(QLabel(""))
-        
-        # Paylaşım Başlık
-        share_header = QLabel("<b>🔗 Paylaşım</b>")
-        form_sync.addRow(share_header)
-        
-        # Paylaşım sunucusu
+        self._row_sync_now = SettingRow(
+            self._tr("settings.sync.backup_now.label", "Şimdi yedekle"),
+            self._last_backup_description(),
+            self.btn_sync_now,
+        )
+        self.lbl_last_sync = self._row_sync_now.desc_label
+        form_sync.addRow(self._row_sync_now)
+
+        # Paylaşım
+        form_sync.addRow(QLabel(f"<b>{self._tr('settings.sync.section.share', 'Paylaşım')}</b>"))
+
         self.txt_share_server = QLineEdit()
         self.txt_share_server.setPlaceholderText("https://taxclip.com")
         self.txt_share_server.setText(settings.get("share_server_url", ""))
-        self.txt_share_server.setMinimumHeight(36)
-        form_sync.addRow("Paylaşım sunucusu:", self.txt_share_server)
-        
-        share_info = QLabel("ℹ️ Paylaşım özelliği için sunucu URL'si. Boş bırakılırsa paylaşım devre dışı kalır.")
-        share_info.setWordWrap(True)
-        share_info.setStyleSheet("color: #666; font-size: 11px;")
-        form_sync.addRow("", share_info)
+        self.txt_share_server.setFixedWidth(260)
+        form_sync.addRow(SettingRow(
+            self._tr("settings.sync.share.label", "Paylaşım sunucusu"),
+            self._tr(
+                "settings.sync.share.desc",
+                "Paylaş bağlantıları bu sunucu üzerinden oluşturulur. Boş bırakırsanız varsayılan sunucu kullanılır.",
+            ),
+            self.txt_share_server,
+        ))
         
         # Google Drive durumunu kontrol et (defer)
         # self._check_gdrive_status() will be called in showEvent
@@ -1348,7 +1439,16 @@ class SettingsDialog(QDialog):
         self.lbl_about_icon.setFixedSize(54, 54)
         self.lbl_about_icon.setAlignment(Qt.AlignCenter)
         try:
-            self.lbl_about_icon.setPixmap(svg_icon("assets/icons/app.svg").pixmap(QSize(38, 38)))
+            from PySide6.QtGui import QPixmap
+
+            ratio = max(1.0, self.devicePixelRatioF())
+            pm = QPixmap(str(resource_path("assets/icons/logo.png"))).scaled(
+                int(38 * ratio), int(38 * ratio), Qt.KeepAspectRatio, Qt.SmoothTransformation
+            )
+            pm.setDevicePixelRatio(ratio)
+            if pm.isNull():
+                raise ValueError("logo")
+            self.lbl_about_icon.setPixmap(pm)
         except Exception:
             self.lbl_about_icon.setText("T")
         hero_layout.addWidget(self.lbl_about_icon, 0, Qt.AlignTop)
@@ -1496,12 +1596,14 @@ class SettingsDialog(QDialog):
         self.btn_reset = QPushButton()
         self.btn_reset.setObjectName("SettingsResetBtn")
         self.btn_reset.setCursor(Qt.PointingHandCursor)
-        self.btn_reset.setFixedSize(104, 36)
+        self.btn_reset.setFixedHeight(36)
+        self.btn_reset.setMinimumWidth(104)
         self.btn_reset.clicked.connect(self._reset_defaults)
         self.btn_ok = QPushButton()
         self.btn_ok.setObjectName("SettingsDoneBtn")
         self.btn_ok.setCursor(Qt.PointingHandCursor)
-        self.btn_ok.setFixedSize(64, 36)
+        self.btn_ok.setFixedHeight(36)
+        self.btn_ok.setMinimumWidth(72)
         # Keep apply/cancel aliases for any external refs; hide legacy apply/cancel
         self.btn_apply = QPushButton()
         self.btn_apply.hide()
@@ -1516,6 +1618,7 @@ class SettingsDialog(QDialog):
         self.btn_cancel.clicked.connect(self.reject)
         self.cmb_theme.currentIndexChanged.connect(self._preview_selected_theme)
         self.cmb_tray.currentIndexChanged.connect(self._on_tray_select)
+        self.cmb_tray.currentIndexChanged.connect(self._sync_tray_cards)
         self.btn_clear_hk.clicked.connect(lambda: self.txt_hotkey.setText("ctrl+shift+v"))
         self.btn_clear_hk_paste.clicked.connect(lambda: self.txt_hotkey_paste.setText(""))
         self.btn_clear_hk_quick_note.clicked.connect(lambda: self.txt_hotkey_quick_note.setText(""))
@@ -1561,10 +1664,46 @@ class SettingsDialog(QDialog):
         theme_key = str(self.cmb_theme.currentData() or "default")
         self._apply_settings_theme(theme_key)
 
+    # ---- Yazı tipi ----
+    _PREFERRED_FONTS = (
+        "Segoe UI", "Segoe UI Variable Text", "Inter", "Roboto", "Open Sans", "Noto Sans",
+        "Arial", "Calibri", "Verdana", "Tahoma", "Trebuchet MS", "Georgia",
+        "Bahnschrift", "Cascadia Code", "Consolas", "JetBrains Mono", "Fira Code", "Courier New",
+    )
+
+    def _populate_font_combo(self, current: str):
+        from PySide6.QtGui import QFontDatabase
+
+        self.cmb_font.blockSignals(True)
+        self.cmb_font.clear()
+        self.cmb_font.addItem(self._tr("settings.appearance.font.default", "Sistem varsayılanı"), "")
+        try:
+            families = [
+                f for f in QFontDatabase.families()
+                if f and not f.startswith("@") and not QFontDatabase.isPrivateFamily(f)
+            ]
+        except Exception:
+            families = []
+        available = set(families)
+        preferred = [f for f in self._PREFERRED_FONTS if f in available]
+        # Önce yaygın fontlar, sonra diğerleri. Ayraç (insertSeparator) kullanılmıyor:
+        # Qt onu temadan bağımsız mavi bir çizgi olarak çiziyordu.
+        for fam in preferred:
+            self.cmb_font.addItem(fam, fam)
+        for fam in sorted(available - set(preferred), key=str.casefold):
+            self.cmb_font.addItem(fam, fam)
+        if current and self.cmb_font.findData(current) < 0:
+            # Kayıtlı yazı tipi artık yüklü değil: yine de göster ki ayar kaybolmasın
+            self.cmb_font.addItem(f"{current} (yüklü değil)", current)
+        idx = self.cmb_font.findData(current)
+        self.cmb_font.setCurrentIndex(idx if idx >= 0 else 0)
+        self.cmb_font.blockSignals(False)
+
     def _apply_toggle_theme_colors(self):
         for toggle in self.findChildren(ToggleSwitch):
             toggle.setColors(
-                self._settings_palette["accent"],
+                # Koyu/Mono temada vurgu beyaz olduğu için switch bembeyaz görünüyordu
+                self._settings_palette.get("toggle_on", self._settings_palette["accent"]),
                 self._settings_palette["toggle_off"],
                 self._settings_palette["knob"],
             )
@@ -1580,6 +1719,9 @@ class SettingsDialog(QDialog):
                 self._settings_palette["nav_active"],
             )
         self._apply_toggle_theme_colors()
+        for browse in self.findChildren(QPushButton, "BrowseButton"):
+            browse.setIcon(_folder_icon(self._settings_palette["secondary"]))
+        self._refresh_theme_tile_colors()
         current_index = self.stack.currentIndex()
         if current_index >= 0:
             self._switch_page(current_index)
@@ -1609,12 +1751,16 @@ class SettingsDialog(QDialog):
         self.tgl_startup.setChecked(bool(defaults.get("launch_at_startup", True)))
         self.txt_hotkey.setText(KeyCaptureLineEdit.normalize_combo(str(defaults.get("hotkey", "windows+v"))))
         self.txt_hotkey_paste.setText("")
+        self.txt_hotkey_paste_cycle.setText(KeyCaptureLineEdit.normalize_combo(str(defaults.get("hotkey_paste_cycle", "ctrl+alt+v"))))
+        self.txt_hotkey_paste_picker.setText(KeyCaptureLineEdit.normalize_combo(str(defaults.get("hotkey_paste_picker", "alt+shift+v"))))
+        self.spn_quick_paste_count.setValue(int(defaults.get("quick_paste_count", 5)))
         self.txt_hotkey_quick_note.setText("")
         self.txt_hotkey_screenshot.setText(KeyCaptureLineEdit.normalize_combo(str(defaults.get("hotkey_screenshot", "ctrl+shift+s"))))
         self.txt_hotkey_ocr.setText(KeyCaptureLineEdit.normalize_combo(str(defaults.get("hotkey_ocr", "ctrl+shift+t"))))
         self.txt_hotkey_snip.setText("")
 
         _set_combo(self.cmb_theme, defaults.get("theme", "default"))
+        _set_combo(self.cmb_font, defaults.get("ui_font_family", ""))
         self.tgl_animations.setChecked(bool(defaults.get("animations", True)))
 
         self.tgl_hide_after_copy.setChecked(bool(defaults.get("hide_after_copy", False)))
@@ -1660,13 +1806,13 @@ class SettingsDialog(QDialog):
 
         _set_combo(self.cmb_notification_type, defaults.get("reminder_notification_type", "system"))
         self.tgl_show_popup.setChecked(bool(defaults.get("reminder_show_popup", True)))
+        _set_combo(self.cmb_popup_position, defaults.get("reminder_popup_position", "center"))
+        _set_combo(self.cmb_popup_animation, defaults.get("reminder_popup_animation", "slide"))
         self.tgl_sound.setChecked(bool(defaults.get("reminder_sound_enabled", True)))
         _set_combo(self.cmb_sound, "default")
         self.tgl_auto_snooze.setChecked(bool(defaults.get("reminder_auto_snooze", False)))
         self.spn_snooze_minutes.setValue(int(defaults.get("reminder_snooze_minutes", 5)))
 
-        self.tgl_auto_sync.setChecked(bool(defaults.get("auto_sync_enabled", False)))
-        _set_combo(self.cmb_sync_interval, defaults.get("sync_interval_minutes", 15))
         self.txt_share_server.setText(str(defaults.get("share_server_url", "https://taxclip.com")))
 
         self._apply_and_emit()
@@ -1946,10 +2092,29 @@ class SettingsDialog(QDialog):
         if self.cmb_notification_type.currentData() == "app":
             self._last_app_popup_choice = state
 
+    def _preview_reminder_popup(self):
+        """Seçili konum ve animasyonla örnek bir hatırlatma göster (kaydetmeden)."""
+        from .reminder_notification import ReminderNotificationDialog
+
+        dlg = ReminderNotificationDialog(
+            {"id": 0, "title": "Örnek hatırlatma", "description": "Konum ve animasyon böyle görünecek."},
+            self.settings,
+            position=self.cmb_popup_position.currentData(),
+            animation=self.cmb_popup_animation.currentData(),
+        )
+        self._preview_popups = [d for d in getattr(self, "_preview_popups", []) if d is not None]
+        self._preview_popups.append(dlg)
+        dlg.finished.connect(lambda _r, d=dlg: self._preview_popups.remove(d) if d in self._preview_popups else None)
+        dlg.show()
+
     def _update_show_popup_state(self):
         notif_type = self.cmb_notification_type.currentData()
         is_app = notif_type == "app"
         self.tgl_show_popup.setEnabled(is_app)
+        for w in (getattr(self, "cmb_popup_position", None), getattr(self, "cmb_popup_animation", None),
+                  getattr(self, "btn_preview_popup", None)):
+            if w is not None:
+                w.setEnabled(is_app)
         if not is_app:
             self.tgl_show_popup.setChecked(False)
         else:
@@ -2084,8 +2249,8 @@ class SettingsDialog(QDialog):
         self.lbl_sidebar_hint.setText(
             self._tr("settings.autosave_hint", "Ayarlar otomatik kaydedilir")
         )
-        self.btn_reset.setText(self._tr("settings.buttons.reset", "Reset defaults"))
-        self.btn_ok.setText(self._tr("settings.buttons.done", "Done"))
+        self.btn_reset.setText(self._tr("settings.buttons.reset", "Varsayılana dön"))
+        self.btn_ok.setText(self._tr("settings.buttons.done", "Tamam"))
         self.btn_apply.setText(self._tr("settings.buttons.apply", "Uygula"))
         self.btn_cancel.setText(self._tr("settings.buttons.cancel", "İptal"))
 
@@ -2125,6 +2290,18 @@ class SettingsDialog(QDialog):
                 self._tr("settings.general.hotkey_paste.label", "Son içeriği yapıştır"),
                 self._tr("settings.general.hotkey_paste.desc", "Son kopyalanan içeriği doğrudan yapıştır."),
             )
+            self._row_hotkey_paste_cycle.set_texts(
+                self._tr("settings.general.hotkey_paste_cycle.label", "Hızlı yapıştır (döngü)"),
+                self._tr("settings.general.hotkey_paste_cycle.desc", "Değiştirici tuşları basılı tutup son tuşa tekrar basarak önceki kopyalara geçin; bırakınca yapıştırılır."),
+            )
+            self._row_hotkey_paste_picker.set_texts(
+                self._tr("settings.general.hotkey_paste_picker.label", "Yapıştırma menüsü"),
+                self._tr("settings.general.hotkey_paste_picker.desc", "İmlecin yanında son kopyaları listeler; yön tuşları, fare veya 1-9 ile seçin."),
+            )
+            self._row_quick_paste_count.set_texts(
+                self._tr("settings.general.quick_paste_count.label", "Hızlı yapıştırmada öğe sayısı"),
+                self._tr("settings.general.quick_paste_count.desc", "Döngüde ve menüde gösterilecek son kopya sayısı."),
+            )
             self._row_hotkey_quick_note.set_texts(
                 self._tr("settings.general.hotkey_quick_note.label", "Hızlı not al"),
                 self._tr("settings.general.hotkey_quick_note.desc", "Hızlı not penceresini aç."),
@@ -2140,6 +2317,11 @@ class SettingsDialog(QDialog):
             self._row_hotkey_snip.set_texts(
                 self._tr("settings.general.hotkey_snip.label", "Ekran Alıntısı (Lightshot)"),
                 self._tr("settings.general.hotkey_snip.desc", "Bölgesel ekran alıntısı aracı."),
+            )
+        if hasattr(self, "_row_font"):
+            self._row_font.set_texts(
+                self._tr("settings.appearance.font", "Yazı tipi"),
+                self._tr("settings.appearance.font.desc", "Arayüzde kullanılacak yazı tipi. Ayarlar kapanınca uygulanır."),
             )
         if hasattr(self, "_row_theme"):
             self._row_theme.set_texts(
@@ -2164,6 +2346,192 @@ class SettingsDialog(QDialog):
         self.btn_site.setText(self._tr("about.website", "Website"))
         self.btn_pat.setText(self._tr("about.patreon", "Patreon"))
         self.btn_coffee.setText(self._tr("about.support", "Destek ol"))
+
+    # ---- Tema kartları ----
+    def _theme_tile_colors(self) -> tuple:
+        from PySide6.QtGui import QColor
+
+        pal = self._settings_palette
+        accent = QColor(pal.get("accent", "#3B82F6"))
+        if accent.lightness() > 200:  # Koyu/Mono: beyaz vurgu yerine görünür halka
+            accent = QColor(pal.get("toggle_on", "#3B82F6"))
+        return pal.get("strong", "#F5F5F5"), pal.get("muted", "#9A9A9A"), accent.name(), pal.get("hover_border", "#4A4A4A")
+
+    def _make_theme_card(self, key: str, label: str):
+        tile = ThemeTile(label, theme_preview_pixmap(key, ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H))
+        tile.set_colors(*self._theme_tile_colors())
+        return tile
+
+    def _refresh_theme_tile_colors(self):
+        colors = self._theme_tile_colors()
+        for tile in self.findChildren(ThemeTile):
+            tile.set_colors(*colors)
+        if getattr(self, "_theme_cards", None):
+            self._sync_theme_cards()
+
+    def _build_theme_grid(self) -> QWidget:
+        from PySide6.QtWidgets import QGridLayout
+
+        box = QWidget()
+        box.setObjectName("ThemeGrid")
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 4, 0, 14)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(10)
+        self._theme_cards = {}
+        columns = 4
+        items = list(THEMES)
+        for i, (key, label) in enumerate(items):
+            tile = self._make_theme_card(key, label)
+            tile.clicked.connect(lambda _=False, k=key: self._select_theme_key(k))
+            self._theme_cards[key] = tile
+            grid.addWidget(tile, i // columns, i % columns)
+        more = ThemeTile("Daha fazla tema", more_themes_pixmap("#9A9A9A", ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H))
+        more.set_colors(*self._theme_tile_colors())
+        more.clicked.connect(self._open_more_themes)
+        self._theme_more_card = more
+        n = len(items)
+        grid.addWidget(more, n // columns, n % columns)
+        grid.setColumnStretch(columns, 1)
+        self.cmb_theme.currentIndexChanged.connect(self._sync_theme_cards)
+        self._sync_theme_cards()
+        return box
+
+    def _select_theme_key(self, key: str):
+        idx = self.cmb_theme.findData(key)
+        if idx >= 0:
+            self.cmb_theme.setCurrentIndex(idx)
+        self._sync_theme_cards()
+
+    def _sync_theme_cards(self, *_):
+        cards = getattr(self, "_theme_cards", None)
+        if not cards:
+            return
+        from ..theme_presets import EXTRA_BY_KEY
+
+        current = str(self.cmb_theme.currentData() or "default")
+        for key, tile in cards.items():
+            tile.setChecked(key == current)
+        more = self._theme_more_card
+        extra = EXTRA_BY_KEY.get(current)
+        more.setChecked(extra is not None)
+        size = (ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H)
+        if extra is not None:
+            more.set_preview(theme_preview_pixmap(current, *size), extra.name)
+            more.setToolTip(f"{extra.name} · daha fazla tema için tıkla")
+        else:
+            more.set_preview(more_themes_pixmap(self._settings_palette.get("secondary", "#C7C8CF"), *size),
+                             "Daha fazla tema")
+
+    def _open_more_themes(self):
+        from PySide6.QtWidgets import QGridLayout, QScrollArea, QFrame
+        from ..theme_presets import EXTRA_THEMES
+        from .card_dialog import CardDialog
+
+        self._sync_theme_cards()  # tıklama kartı geçici olarak işaretlemesin
+        dlg = CardDialog(
+            self,
+            title="Daha Fazla Tema",
+            subtitle=f"{len(EXTRA_THEMES)} tema · seçince ayarlar penceresinde önizlenir",
+            icon="palette",
+            size=(780, 600),
+            min_size=(600, 420),
+        )
+        lay = dlg.body_layout()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.NoFrame)
+        inner = QWidget()
+        inner.setObjectName("ThemeMoreGrid")
+        col = QVBoxLayout(inner)
+        col.setContentsMargins(0, 0, 8, 0)
+        col.setSpacing(8)
+        current = str(self.cmb_theme.currentData() or "")
+        for title, dark in (("Koyu temalar", True), ("Açık temalar", False)):
+            col.addWidget(dlg.field_label(title.upper()))
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(8)
+            grid.setVerticalSpacing(8)
+            presets = [p for p in EXTRA_THEMES if p.dark == dark]
+            for i, preset in enumerate(presets):
+                card = self._make_theme_card(preset.key, preset.name)
+                card.setChecked(preset.key == current)
+                card.clicked.connect(lambda _=False, k=preset.key: (self._select_theme_key(k), dlg.accept()))
+                grid.addWidget(card, i // 4, i % 4)
+            grid.setColumnStretch(4, 1)
+            col.addLayout(grid)
+            col.addSpacing(6)
+        col.addStretch(1)
+        scroll.setWidget(inner)
+        lay.addWidget(scroll, 1)
+        dlg.exec()
+        self._sync_theme_cards()
+
+    def _build_tray_icon_grid(self) -> QWidget:
+        """Tüm tepsi ikonlarını görülebilir kartlar halinde göster."""
+        from PySide6.QtWidgets import QButtonGroup, QGridLayout, QToolButton
+
+        box = QWidget()
+        box.setObjectName("TrayIconGrid")
+        grid = QGridLayout(box)
+        grid.setContentsMargins(0, 4, 0, 8)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(8)
+        self._tray_card_group = QButtonGroup(self)
+        self._tray_card_group.setExclusive(True)
+        self._tray_cards = []
+        columns = 7
+        card_w, card_h, gap = 94, 78, 8
+        for i in range(self.cmb_tray.count()):
+            data = self.cmb_tray.itemData(i)
+            label = self.cmb_tray.itemText(i)
+            # Emoji önekini at: kartta ikonun kendisi görünüyor
+            parts = label.split(" ", 1)
+            if len(parts) == 2 and not parts[0][:1].isalnum():
+                label = parts[1]
+            card = QToolButton()
+            card.setObjectName("TrayIconCard")
+            card.setCheckable(True)
+            card.setCursor(Qt.PointingHandCursor)
+            card.setToolButtonStyle(Qt.ToolButtonTextUnderIcon)
+            card.setFixedSize(card_w, card_h)
+            card.setIconSize(QSize(30, 30))
+            card.setText(label)
+            card.setToolTip(label)
+            if data == "__custom__":
+                card.setText(self._tr("settings.tray.icon.custom_card", "Özel ikon"))
+                card.setIcon(_plus_icon(self._settings_palette.get("secondary", "#C7C8CF")))
+            else:
+                card.setIcon(svg_icon(str(data), 64))
+            card.clicked.connect(lambda _=False, idx=i: self._on_tray_card_clicked(idx))
+            self._tray_card_group.addButton(card, i)
+            self._tray_cards.append(card)
+            grid.addWidget(card, i // columns, i % columns)
+        grid.setColumnStretch(columns, 1)
+        rows = (len(self._tray_cards) + columns - 1) // columns
+        # Sayfa alçak olduğunda satırlar üst üste binmesin
+        box.setFixedHeight(rows * card_h + (rows - 1) * gap + 12)
+        self._sync_tray_cards()
+        return box
+
+    def _on_tray_card_clicked(self, idx: int):
+        if self.cmb_tray.currentIndex() == idx and self.cmb_tray.itemData(idx) == "__custom__":
+            self._on_tray_select(idx)  # Özel'e tekrar tıklayınca yeniden dosya seç
+        self.cmb_tray.setCurrentIndex(idx)
+        self._sync_tray_cards()
+
+    def _sync_tray_cards(self, *_):
+        cards = getattr(self, "_tray_cards", None)
+        if not cards:
+            return
+        idx = self.cmb_tray.currentIndex()
+        for i, card in enumerate(cards):
+            card.setChecked(i == idx)
+        if 0 <= idx < len(cards) and self.cmb_tray.itemData(idx) == "__custom__":
+            path = str(self.settings.get("tray_icon", "") or "")
+            if path and not path.startswith("assets/"):
+                cards[idx].setIcon(svg_icon(path, 64))
+                cards[idx].setText(Path(path).name[:16])
 
     def _on_tray_select(self, idx: int):
         data = self.cmb_tray.currentData()
@@ -2297,6 +2665,9 @@ class SettingsDialog(QDialog):
 
         hk_paste = KeyCaptureLineEdit.normalize_combo(self.txt_hotkey_paste.text() or "")
         self.settings.set("hotkey_paste_last", hk_paste)
+        self.settings.set("hotkey_paste_cycle", KeyCaptureLineEdit.normalize_combo(self.txt_hotkey_paste_cycle.text() or ""))
+        self.settings.set("hotkey_paste_picker", KeyCaptureLineEdit.normalize_combo(self.txt_hotkey_paste_picker.text() or ""))
+        self.settings.set("quick_paste_count", int(self.spn_quick_paste_count.value()))
 
         hk_quick = KeyCaptureLineEdit.normalize_combo(self.txt_hotkey_quick_note.text() or "")
         self.settings.set("hotkey_quick_note", hk_quick)
@@ -2312,6 +2683,7 @@ class SettingsDialog(QDialog):
 
         theme_key = self.cmb_theme.currentData()
         self.settings.set("theme", theme_key)
+        self.settings.set("ui_font_family", str(self.cmb_font.currentData() or ""))
         self.settings.set("animations", self.tgl_animations.isChecked())
 
         self.settings.set("hide_after_copy", self.tgl_hide_after_copy.isChecked())
@@ -2384,6 +2756,8 @@ class SettingsDialog(QDialog):
         # Hatırlatma ayarları
         self.settings.set("reminder_notification_type", self.cmb_notification_type.currentData())
         self.settings.set("reminder_show_popup", self.tgl_show_popup.isChecked())
+        self.settings.set("reminder_popup_position", self.cmb_popup_position.currentData())
+        self.settings.set("reminder_popup_animation", self.cmb_popup_animation.currentData())
         self.settings.set("reminder_sound_enabled", self.tgl_sound.isChecked())
         
         sound_data = self.cmb_sound.currentData()
@@ -2411,11 +2785,11 @@ class SettingsDialog(QDialog):
             self.settings.set("share_api_key", self.txt_share_api_key.text().strip())
 
         self.settings.save()
+        # Ayarlar penceresi temayı kendi üzerinde hemen gösterir. Uygulama
+        # genelindeki tema, bu pencere kapanıp silindikten sonra uygulanır
+        # (app.py). Pencere açıkken uygulamak ~700 ek widget'ı yeniden
+        # stillendirdiği için arayüzü 1-3 sn donduruyordu.
         self._apply_settings_theme(str(theme_key or "default"))
-        try:
-            theme_manager.apply(theme_key)
-        except Exception:
-            pass
         return True
 
     def _apply_and_emit(self):
@@ -2786,25 +3160,41 @@ class SettingsDialog(QDialog):
         from clipstack.gdrive_sync import GoogleDriveSync
         
         sync = GoogleDriveSync(self.settings)
-        gdrive_connected = sync.is_connected()
-        
-        if gdrive_connected:
-            self.lbl_gdrive_status.setText("✅ Bağlı")
-            self.lbl_gdrive_status.setStyleSheet("color: #4CAF50; font-weight: bold;")
-            self.btn_gdrive_connect.setText("🔓 Bağlantıyı Kes")
-            self.btn_sync_now.setEnabled(True)
+        self._set_gdrive_state(sync.is_connected())
+
+    def _set_gdrive_state(self, connected: bool | None):
+        """None: kontrol ediliyor, True/False: bağlı/bağlı değil."""
+        if connected is None:
+            text = self._tr("settings.sync.gdrive.checking", "Bağlantı durumu kontrol ediliyor…")
+        elif connected:
+            text = self._tr("settings.sync.gdrive.connected", "Bağlı · Yedekler Drive'daki TaxClip klasörüne yüklenir.")
         else:
-            self.lbl_gdrive_status.setText("❌ Bağlı Değil")
-            self.lbl_gdrive_status.setStyleSheet("color: #f44336; font-weight: bold;")
-            self.btn_gdrive_connect.setText("🔗 Google Drive'a Bağlan")
-            self.btn_sync_now.setEnabled(False)
+            text = self._tr("settings.sync.gdrive.disconnected", "Bağlı değil · Yedekleri Drive'a yüklemek için hesabınızı bağlayın.")
+        self.lbl_gdrive_status.setText(text)
+        self.lbl_gdrive_status.setVisible(True)
+        self.btn_gdrive_connect.setText(
+            self._tr("settings.sync.gdrive.disconnect", "Bağlantıyı kes") if connected
+            else self._tr("settings.sync.gdrive.connect", "Bağlan")
+        )
+        self.btn_gdrive_connect.setEnabled(connected is not None)
+        self.btn_sync_now.setEnabled(bool(connected))
+
+    def _last_backup_description(self) -> str:
+        base = self._tr("settings.sync.backup_now.desc", "Tüm verilerin güncel bir yedeğini Google Drive'a yükler.")
+        raw = str(self.settings.get("last_gdrive_backup_at", "") or "")
+        try:
+            from datetime import datetime
+            when = datetime.fromisoformat(raw).strftime("%d.%m.%Y %H:%M") if raw else ""
+        except ValueError:
+            when = ""
+        last = when or self._tr("settings.sync.backup_now.never", "hiç")
+        return f"{base} {self._tr('settings.sync.backup_now.last', 'Son yedekleme')}: {last}"
 
     def _check_gdrive_status_async(self):
         if self._gdrive_status_thread and self._gdrive_status_thread.isRunning():
             return
 
-        self.lbl_gdrive_status.setText("⏳ Durum kontrol ediliyor...")
-        self.lbl_gdrive_status.setStyleSheet("color: #888;")
+        self._set_gdrive_state(None)
 
         thread = GoogleDriveStatusThread(self)
         thread.status_ready.connect(self._apply_gdrive_status)
@@ -2814,24 +3204,12 @@ class SettingsDialog(QDialog):
         thread.start()
 
     def _apply_gdrive_status(self, connected: bool):
-        if connected:
-            self.lbl_gdrive_status.setText("✅ Bağlı")
-            self.lbl_gdrive_status.setStyleSheet("color: #4CAF50; font-weight: bold;")
-            self.btn_gdrive_connect.setText("🔓 Bağlantıyı Kes")
-            self.btn_sync_now.setEnabled(True)
-        else:
-            self.lbl_gdrive_status.setText("❌ Bağlı Değil")
-            self.lbl_gdrive_status.setStyleSheet("color: #f44336; font-weight: bold;")
-            self.btn_gdrive_connect.setText("🔗 Google Drive'a Bağlan")
-            self.btn_sync_now.setEnabled(False)
+        self._set_gdrive_state(bool(connected))
         self._gdrive_status_thread = None
 
     def _apply_gdrive_status_failure(self, error: str):
         print(f"[GDRIVE] Durum kontrol hatası: {error}")
-        self.lbl_gdrive_status.setText("❌ Bağlı Değil")
-        self.lbl_gdrive_status.setStyleSheet("color: #f44336; font-weight: bold;")
-        self.btn_gdrive_connect.setText("🔗 Google Drive'a Bağlan")
-        self.btn_sync_now.setEnabled(False)
+        self._set_gdrive_state(False)
         self._gdrive_status_thread = None
     
     def _sync_now(self):
@@ -2900,6 +3278,12 @@ class SettingsDialog(QDialog):
             success, result = sync.upload_backup(json_data)
             
             if success:
+                self.settings.set("last_gdrive_backup_at", datetime.now().isoformat(timespec="seconds"))
+                try:
+                    self.settings.save()
+                except Exception:
+                    pass
+                self.lbl_last_sync.setText(self._last_backup_description())
                 QMessageBox.information(
                     self,
                     self._tr("settings.sync.sync_success", "Senkronizasyon Başarılı"),

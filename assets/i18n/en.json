@@ -57,7 +57,9 @@
   "settings.tab.general": "General",
   "settings.tab.appearance": "Appearance",
   "settings.tab.behavior": "Behavior",
-  "settings.tab.tray": "Tray & Notifications",
+  "settings.buttons.reset": "Reset defaults",
+  "settings.buttons.done": "Done",
+  "settings.tab.tray": "System Tray",
   "settings.tab.about": "About",
 
   "settings.general.language": "App Language",

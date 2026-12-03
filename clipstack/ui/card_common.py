@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QSize
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QWidget, QSizePolicy
+from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtWidgets import QApplication, QFrame, QHBoxLayout, QLabel, QToolButton, QWidget, QSizePolicy
 
-from ..utils import svg_icon
+from ..utils import icon_pixmap, svg_icon
 
 
 CARD_W = 260
 CARD_H = 168
-LIST_H = 76
+LIST_H = 90
 
 
 def format_card_date(raw: str) -> str:
@@ -21,6 +22,15 @@ def format_card_date(raw: str) -> str:
         return f"{d}.{m}.{y}"
     except Exception:
         return str(raw)[:16]
+
+
+def _is_light_theme() -> bool:
+    try:
+        from ..theme_manager import theme_manager
+
+        return str(getattr(theme_manager, "icon_color", "")).lower() == "#334155"
+    except Exception:
+        return False
 
 
 def highlight_code(text: str, max_chars: int = 400) -> str:
@@ -39,7 +49,8 @@ def highlight_code(text: str, max_chars: int = 400) -> str:
         formatter = HtmlFormatter(
             noclasses=True,
             nobackground=True,
-            style="monokai",
+            # Monokai koyu zemin için; açık temada bazı kelimeler beyaz kalıp kayboluyordu
+            style="default" if _is_light_theme() else "monokai",
             nowrap=True,
         )
         html = highlight(snippet, lexer, formatter)
@@ -64,10 +75,45 @@ def highlight_code(text: str, max_chars: int = 400) -> str:
         )
 
 
+CARD_BTN = 26        # Kart üzerindeki ikon butonlarının sabit boyutu
+CARD_ICON = 16       # Buton ikon boyutu
+LIST_BADGE = 26      # Liste modunda tür rozeti
+
+
+def _apply_card_chrome(widget: QWidget, mode: str) -> None:
+    """Butonları sıkışmayacak sabit boyuta, rozet ve kenar boşluklarını moda göre ayarla.
+
+    Liste satırı alçak olduğu için eskiden Qt butonları ~13 px'e eziyor, ikonlar
+    küçülüyor ve 28 px'lik rozet başlık satırından aşağı taşıyordu.
+    """
+    lay = widget.layout()
+    if lay is not None:
+        if not hasattr(widget, "_grid_margins"):
+            widget._grid_margins = lay.contentsMargins()
+            widget._grid_spacing = lay.spacing()
+        if mode == "list":
+            lay.setContentsMargins(12, 7, 12, 7)
+            lay.setSpacing(3)
+        else:
+            lay.setContentsMargins(widget._grid_margins)
+            lay.setSpacing(widget._grid_spacing)
+
+    for btn in widget.findChildren(QToolButton):
+        btn.setFixedSize(CARD_BTN, CARD_BTN)
+        btn.setIconSize(QSize(CARD_ICON, CARD_ICON))
+
+    badge_size = LIST_BADGE if mode == "list" else 28
+    for badge in widget.findChildren(QFrame, "ItemTypeBadge"):
+        badge.setFixedSize(badge_size, badge_size)
+        for lbl in badge.findChildren(QLabel):
+            lbl.setFixedSize(badge_size, badge_size)
+
+
 def apply_card_view_mode(widget: QWidget, mode: str, preview: QLabel | None = None) -> None:
     """grid | list — kart boyutunu ve önizleme yüksekliğini ayarla."""
     mode = "list" if mode == "list" else "grid"
     widget._view_mode = mode
+    _apply_card_chrome(widget, mode)
     if mode == "list":
         widget.setMinimumSize(320, LIST_H)
         widget.setMaximumSize(16777215, LIST_H)
@@ -79,7 +125,7 @@ def apply_card_view_mode(widget: QWidget, mode: str, preview: QLabel | None = No
         except Exception:
             pass
         if preview is not None:
-            preview.setMaximumHeight(28)
+            preview.setMaximumHeight(20)
             preview.setWordWrap(False)
     else:
         widget.setMinimumSize(CARD_W, CARD_H)
@@ -95,6 +141,55 @@ def apply_card_view_mode(widget: QWidget, mode: str, preview: QLabel | None = No
         if preview is not None:
             preview.setMaximumHeight(16777215)
             preview.setWordWrap(True)
+
+
+def theme_text_color(mix: float = 0.0) -> QColor:
+    """Tema metin rengi; mix>0 ise pencere rengine doğru soluklaştırılır."""
+    pal = QApplication.palette()
+    fg = pal.color(QPalette.WindowText)
+    if mix <= 0:
+        return fg
+    bg = pal.color(QPalette.Window)
+    return QColor(
+        round(fg.red() + (bg.red() - fg.red()) * mix),
+        round(fg.green() + (bg.green() - fg.green()) * mix),
+        round(fg.blue() + (bg.blue() - fg.blue()) * mix),
+    )
+
+
+def _luminance(c: QColor) -> float:
+    def ch(v: int) -> float:
+        v = v / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(c.red()) + 0.7152 * ch(c.green()) + 0.0722 * ch(c.blue())
+
+
+def readable_on_window(color, min_contrast: float = 2.0) -> QColor:
+    """Renk pencere zemininde okunmuyorsa tema metin rengini döndürür."""
+    color = QColor(color)
+    bg = QApplication.palette().color(QPalette.Window)
+    a, b = sorted((_luminance(color), _luminance(bg)), reverse=True)
+    return color if (a + 0.05) / (b + 0.05) >= min_contrast else theme_text_color()
+
+
+def solid_pixmap(icon_path: str, color, size: int = 16) -> QPixmap:
+    """SVG'yi tek renge boyar (açık temada da görünür kalması için)."""
+    base = icon_pixmap(icon_path, size=size * 2)
+    if base.isNull():
+        return base
+    out = QPixmap(base.size())
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.drawPixmap(0, 0, base)
+    p.setCompositionMode(QPainter.CompositionMode_SourceIn)
+    p.fillRect(out.rect(), QColor(color))
+    p.end()
+    out.setDevicePixelRatio(2.0)
+    return out
+
+
+def solid_icon(icon_path: str, color, size: int = 16) -> QIcon:
+    return QIcon(solid_pixmap(icon_path, color, size))
 
 
 def make_type_badge(icon_path: str = "assets/icons/type_text.svg", glyph: str = "T") -> QFrame:

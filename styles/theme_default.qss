@@ -34,7 +34,8 @@ QScrollArea > QWidget > QWidget {
 }
 
 /* Giriş ve butonlar */
-QLineEdit, QComboBox, QSpinBox {
+QLineEdit, QComboBox, QSpinBox,
+#ReminderDateButton, #ReminderTimeEdit, #ReminderDescriptionEdit {
   background: #0f172a;
   color: #e6edf3;
   border: 1px solid rgba(31, 41, 55, 0.7);
@@ -44,7 +45,8 @@ QLineEdit, QComboBox, QSpinBox {
 QComboBox {
   padding: 6px 30px 6px 10px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border: 1px solid #7aa2ff; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
+#ReminderTimeEdit:focus, #ReminderDescriptionEdit:focus { border: 1px solid #7aa2ff; }
 
 QComboBox::drop-down {
   width: 0;
@@ -124,82 +126,8 @@ QScrollBar::handle:horizontal:hover { background: #40649b; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; background: transparent; }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { background: transparent; }
 
-
 #HoverHighlight { background: rgba(0,0,0,0.10); border-radius: 12px; }
 #HoverToolbar   { background: rgba(0,0,0,0.22); border-top-left-radius: 12px; border-top-right-radius: 12px; }
-
-/* === HATIRLATMA KARTI - KOMPAKT MODERN TASARIM === */
-#ReminderCard {
-    background: rgba(15, 23, 42, 0.72);
-    border: 1px solid rgba(96, 165, 250, 0.28);
-    border-radius: 16px;
-    min-height: 72px;
-}
-
-#ReminderCard:hover {
-    background: rgba(22, 34, 56, 0.82);
-    border: 1px solid rgba(96, 165, 250, 0.42);
-}
-
-#ReminderTitle {
-    font-size: 11pt;
-    font-weight: 600;
-    color: #f8fafc;
-    background: transparent;
-}
-
-#ReminderDescription {
-    font-size: 9pt;
-    color: #cbd5e1;
-    background: transparent;
-}
-
-#ReminderTime {
-    font-size: 9pt;
-    color: #93a8c1;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderRepeat {
-    font-size: 8.5pt;
-    color: #60a5fa;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderEditBtn,
-#ReminderDeleteBtn {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 8px;
-    font-size: 11pt;
-}
-
-#ReminderEditBtn {
-    background: rgba(59, 130, 246, 0.18);
-    border: 1px solid rgba(59, 130, 246, 0.36);
-    color: #bfdbfe;
-}
-
-#ReminderEditBtn:hover {
-    background: rgba(59, 130, 246, 0.26);
-    border: 1px solid rgba(59, 130, 246, 0.48);
-    color: #e0f2fe;
-}
-
-#ReminderDeleteBtn {
-    background: rgba(239, 68, 68, 0.18);
-    border: 1px solid rgba(239, 68, 68, 0.36);
-    color: #fca5a5;
-}
-
-#ReminderDeleteBtn:hover {
-    background: rgba(239, 68, 68, 0.26);
-    border: 1px solid rgba(239, 68, 68, 0.48);
-    color: #fecaca;
-}
 
 /* === HATIRLATMA BİLDİRİM POPUP === */
 #ReminderNotificationContent {
@@ -293,7 +221,7 @@ QToolTip {
     background: #1d4ed8;
 }
 #SidebarNavText { color: #e6edf3; background: transparent; border: none; }
-#SidebarCountBadge {
+QWidget#AppSidebar QLabel#SidebarCountBadge {
     background: rgba(21, 35, 59, 0.9);
     color: #93c5fd;
     border: none;

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Callable, List, Optional
 
-from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, Signal, QDateTime, QThread
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt, QTimer, Signal, QDateTime, QThread
 from PySide6.QtGui import QCursor, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -41,7 +41,8 @@ from .note_widget import NoteWidget
 from .toast import Toast
 from .reminder_widget import ReminderWidget
 from .reminder_dialog import ReminderDialog
-from .sidebar_widget import AppSidebar
+from .sidebar_widget import AppSidebar, NAV_ITEMS
+from .title_bar import FramelessWindowHelper, WindowTitleBar
 from .skeleton_card import SkeletonCard
 from .search_box import SearchBox
 from .filter_chip_bar import FilterChipBar
@@ -339,7 +340,7 @@ class HistoryWindow(QWidget):
             pass
 
         top = QHBoxLayout()
-        top.setContentsMargins(10, 8, 10, 4)
+        top.setContentsMargins(10, 2, 10, 4)
         top.setSpacing(8)
         top.addWidget(self.search, 1)
         top.addStretch(1)
@@ -636,6 +637,18 @@ class HistoryWindow(QWidget):
         content_col = QVBoxLayout()
         content_col.setContentsMargins(0, 0, 0, 0)
         content_col.setSpacing(4)
+        # Özel başlık çubuğu (Windows başlığı yerine)
+        self.title_bar = WindowTitleBar(self)
+        self.title_bar.set_section(self._nav_label("all"))
+        self.title_bar.set_pinned(bool(self.settings.get("stay_on_top", False)))
+        self.title_bar.pin_toggled.connect(self._on_title_pin_toggled)
+        try:
+            from ..theme_manager import theme_manager as _tm
+
+            _tm.add_listener(self.title_bar.refresh_style)
+        except Exception:
+            pass
+        content_col.addWidget(self.title_bar)
         content_col.addLayout(top)
         content_col.addWidget(self.chip_bar)
         content_col.addWidget(self.filter_panel)
@@ -648,6 +661,9 @@ class HistoryWindow(QWidget):
         root.setSpacing(0)
         root.addWidget(self.sidebar)
         root.addLayout(content_col, 1)
+
+        # Çerçevesiz pencere: başlık çubuğu ve sol menünün logo alanı sürüklenebilir
+        self._frameless = FramelessWindowHelper(self, [(self.title_bar, None), (self.sidebar, 50)])
 
         # Üst arama her zaman görünür
         self.search.setVisible(True)
@@ -928,9 +944,59 @@ class HistoryWindow(QWidget):
         nxt = keys[(idx + 1) % len(keys)]
         self._on_sidebar_nav(nxt)
 
+    @staticmethod
+    def _nav_label(key: str) -> str:
+        for nav_key, label, _icon in NAV_ITEMS:
+            if nav_key == key:
+                return label
+        return ""
+
+    # ---- Özel başlık çubuğu / çerçevesiz pencere ----
+    def _on_title_pin_toggled(self, pinned: bool):
+        self.settings.set("stay_on_top", bool(pinned))
+        try:
+            self.settings.save()
+        except Exception:
+            pass
+        was_visible = self.isVisible()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, bool(pinned))
+        if was_visible:
+            self.show()
+            self.raise_()
+            self.activateWindow()
+
+    def event(self, e):
+        frameless = getattr(self, "_frameless", None)
+        if frameless is not None:
+            frameless.handle_event(e)
+        return super().event(e)
+
+    def nativeEvent(self, event_type, message):
+        frameless = getattr(self, "_frameless", None)
+        if frameless is not None:
+            result = frameless.native_event(event_type, message)
+            if result is not None:
+                return result
+        return super().nativeEvent(event_type, message)
+
+    def changeEvent(self, e):
+        bar = getattr(self, "title_bar", None)
+        if bar is not None:
+            if e.type() == QEvent.WindowStateChange:
+                bar.sync_window_state()
+            elif e.type() == QEvent.ActivationChange:
+                bar.sync_window_state()
+            elif e.type() in (QEvent.PaletteChange, QEvent.StyleChange):
+                bar.refresh_style()
+        super().changeEvent(e)
+
     def _on_sidebar_nav(self, key: str):
         self._nav_key = key
         self.sidebar.set_current(key)
+        try:
+            self.title_bar.set_section(self._nav_label(key))
+        except Exception:
+            pass
         try:
             tab_idx = NAV_TAB_ORDER.index(key)
         except ValueError:
@@ -1588,6 +1654,9 @@ class HistoryWindow(QWidget):
             QTimer.singleShot(10, self._refresh_drawings_layout)
             QTimer.singleShot(100, self._refresh_drawings_layout)
         
+        if hasattr(self, "chip_bar"):
+            self.chip_bar.setVisible(self._nav_key not in ("video", "reminders"))
+
         # Pagination bar: video/snippet/todo/drawing için gizle
         show_pag = self._nav_key in ("all", "text", "image", "files", "fav", "notes", "reminders")
         if hasattr(self, "pagination_bar"):
@@ -1624,6 +1693,11 @@ class HistoryWindow(QWidget):
     def showEvent(self, e):
         if self._toast:
             self._toast.dismiss()
+        try:
+            self.title_bar.set_pinned(bool(self.settings.get("stay_on_top", False)))
+            self.title_bar.sync_window_state()
+        except Exception:
+            pass
 
         # Data is refreshed by prepare_for_show() before the native window is
         # shown. showEvent must not rebuild the cards a second time.

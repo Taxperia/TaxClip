@@ -1,263 +1,276 @@
 from __future__ import annotations
-from datetime import datetime
-from PySide6.QtCore import Qt, Signal, QSize, QTimer
-from PySide6.QtGui import QFont
+from datetime import datetime, timedelta
+from PySide6.QtCore import Qt, Signal, QSize, QTimer, QLocale
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, 
-    QPushButton, QFrame, QSizePolicy
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QToolButton, QFrame, QSizePolicy
 )
 from ..ui.widgets.toggle_switch import ToggleSwitch
-from ..utils import resource_path, svg_icon
 from ..i18n import i18n
+from .card_common import readable_on_window, solid_pixmap, theme_text_color
+
+ACCENT = "#fafafa"
+DUE = "#f59e0b"
+DANGER = "#ef4444"
+
+
+def _tr(key: str, fallback: str) -> str:
+    try:
+        v = i18n.t(key)
+    except Exception:
+        v = ""
+    return v if v and v != key else fallback
+
+
+def reminder_locale() -> QLocale:
+    code = getattr(i18n, "_lang_code", "") or "tr"
+    loc = QLocale(code)
+    return loc if loc.language() != QLocale.C else QLocale(QLocale.Turkish)
+
+
+def format_day(dt: datetime, now: datetime | None = None) -> str:
+    """Bugün / Yarın / Dün, değilse yerel kısa tarih (21 Eki 2026)."""
+    now = now or datetime.now()
+    delta = (dt.date() - now.date()).days
+    if delta == 0:
+        return _tr("reminder.today", "Bugün")
+    if delta == 1:
+        return _tr("reminder.tomorrow", "Yarın")
+    if delta == -1:
+        return _tr("reminder.yesterday", "Dün")
+    fmt = "d MMM" if dt.year == now.year else "d MMM yyyy"
+    return reminder_locale().toString(dt.date(), fmt)
+
+
+def format_relative(delta: timedelta) -> str:
+    """Pozitif süre için '2 sa 15 dk', '3 gün 4 sa' gibi kısa metin."""
+    total_min = max(0, int(delta.total_seconds() // 60))
+    days, rem = divmod(total_min, 24 * 60)
+    hours, minutes = divmod(rem, 60)
+    d = _tr("reminder.unit.day", "gün")
+    h = _tr("reminder.unit.hour", "sa")
+    m = _tr("reminder.unit.minute", "dk")
+    if days:
+        return f"{days} {d} {hours} {h}" if hours else f"{days} {d}"
+    if hours:
+        return f"{hours} {h} {minutes} {m}" if minutes else f"{hours} {h}"
+    return f"{max(1, minutes)} {m}"
+
+
+class _Chip(QFrame):
+    """İkon + metin içeren küçük bilgi rozeti."""
+
+    def __init__(self, icon_path: str, parent=None):
+        super().__init__(parent)
+        self.setObjectName("ReminderChip")
+        self.setAttribute(Qt.WA_StyledBackground, True)
+        self._icon_path = icon_path
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(7, 2, 8, 2)
+        lay.setSpacing(5)
+        self.icon = QLabel()
+        self.icon.setFixedSize(12, 12)
+        self.text = QLabel()
+        self.text.setObjectName("ReminderChipText")
+        lay.addWidget(self.icon)
+        lay.addWidget(self.text)
+
+    def set_content(self, text: str, state: str, color):
+        color = QColor(color)
+        self.text.setText(text)
+        self.text.setStyleSheet(f"color: {color.name()};")
+        self.icon.setPixmap(solid_pixmap(self._icon_path, color, 12))
+        if self.property("state") != state:
+            self.setProperty("state", state)
+            self.style().unpolish(self)
+            self.style().polish(self)
 
 
 class ReminderWidget(QWidget):
-    """Hatırlatma kartı widget'ı - Modern uzunlamasına tasarım"""
-    
+    """Hatırlatma kartı — pano kartlarıyla aynı yumuşak yüzey dili."""
+
     on_edit_requested = Signal(int)
     on_delete_requested = Signal(int)
     on_toggle_requested = Signal(int, bool)
-    
+
     def __init__(self, reminder: dict, parent=None):
         super().__init__(parent)
-        self.reminder = reminder
-        self.reminder_id = int(reminder.get("id", -1) if isinstance(reminder, dict) else reminder["id"])
-        
+        self.reminder = dict(reminder) if not isinstance(reminder, dict) else reminder
+        self.reminder_id = int(self.reminder.get("id", -1))
+        self._state = ""
+
         self.setObjectName("ReminderCard")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        # Uzunlamasına kart - tam genişlik, kompakt yükseklik
-        self.setMinimumHeight(68)
+        self.setMinimumHeight(72)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
-        # Ana layout - Horizontal (sol taraf bilgi, sağ taraf butonlar)
-        main_layout = QHBoxLayout(self)
-        main_layout.setContentsMargins(16, 12, 16, 12)
-        main_layout.setSpacing(16)
+        main = QHBoxLayout(self)
+        main.setContentsMargins(14, 12, 12, 12)
+        main.setSpacing(12)
 
-        # SOL TARAF: Bilgiler
-        left_layout = QVBoxLayout()
-        left_layout.setSpacing(6)
+        self.badge = QFrame()
+        self.badge.setObjectName("ReminderBadge")
+        self.badge.setAttribute(Qt.WA_StyledBackground, True)
+        self.badge.setFixedSize(36, 36)
+        badge_lay = QHBoxLayout(self.badge)
+        badge_lay.setContentsMargins(0, 0, 0, 0)
+        self.badge_icon = QLabel()
+        self.badge_icon.setAlignment(Qt.AlignCenter)
+        badge_lay.addWidget(self.badge_icon)
+        main.addWidget(self.badge, 0, Qt.AlignTop)
 
-        # Başlık ve zaman aynı satırda
-        title_time_layout = QHBoxLayout()
-        title_time_layout.setSpacing(6)
+        text_col = QVBoxLayout()
+        text_col.setContentsMargins(0, 0, 0, 0)
+        text_col.setSpacing(4)
 
         self.lbl_title = QLabel()
         self.lbl_title.setObjectName("ReminderTitle")
-        self.lbl_title.setWordWrap(False)
-        title_font = QFont()
-        title_font.setPointSize(12)
-        title_font.setBold(True)
-        self.lbl_title.setFont(title_font)
+        self.lbl_title.setTextFormat(Qt.PlainText)
+        text_col.addWidget(self.lbl_title)
 
-        self.lbl_time = QLabel()
-        self.lbl_time.setObjectName("ReminderTime")
-        time_font = QFont()
-        time_font.setPointSize(9)
-        self.lbl_time.setFont(time_font)
-        self.lbl_time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-
-        title_time_layout.addWidget(self.lbl_title)
-        title_time_layout.addWidget(self.lbl_time)
-        title_time_layout.addStretch()
-
-        left_layout.addLayout(title_time_layout)
-
-        # Açıklama (varsa)
         self.lbl_description = QLabel()
         self.lbl_description.setObjectName("ReminderDescription")
+        self.lbl_description.setTextFormat(Qt.PlainText)
         self.lbl_description.setWordWrap(True)
-        self.lbl_description.setContentsMargins(0, 2, 0, 0)
-        self.lbl_description.setMaximumHeight(60)
-        desc_font = QFont()
-        desc_font.setPointSize(9)
-        self.lbl_description.setFont(desc_font)
-        left_layout.addWidget(self.lbl_description)
+        text_col.addWidget(self.lbl_description)
 
-        # Tekrar bilgisi
-        self.lbl_repeat = QLabel()
-        self.lbl_repeat.setObjectName("ReminderRepeat")
-        repeat_font = QFont()
-        repeat_font.setPointSize(9)
-        self.lbl_repeat.setFont(repeat_font)
-        self.lbl_repeat.setContentsMargins(0, 2, 0, 0)
-        left_layout.addWidget(self.lbl_repeat)
+        meta = QHBoxLayout()
+        meta.setContentsMargins(0, 2, 0, 0)
+        meta.setSpacing(6)
+        self.chip_time = _Chip("assets/icons/clock.svg")
+        self.chip_repeat = _Chip("assets/icons/repeat.svg")
+        meta.addWidget(self.chip_time)
+        meta.addWidget(self.chip_repeat)
+        meta.addStretch(1)
+        text_col.addLayout(meta)
 
-        left_layout.addStretch()
-        main_layout.addLayout(left_layout, 1)  # Sol taraf esnek
+        main.addLayout(text_col, 1)
 
-        # SAĞ TARAF: Kontroller
-        right_layout = QHBoxLayout()
-        right_layout.setSpacing(8)
-        right_layout.setAlignment(Qt.AlignVCenter)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-
-        # Düzenle butonu
-        self.btn_edit = QPushButton()
-        self.btn_edit.setObjectName("ReminderEditBtn")
-        self.btn_edit.setFixedSize(32, 32)
-        self.btn_edit.setToolTip(self._tr("reminder.edit", "Düzenle"))
+        self.btn_edit = self._action_button("ReminderEditBtn", self._tr("reminder.edit", "Düzenle"))
         self.btn_edit.clicked.connect(lambda: self.on_edit_requested.emit(self.reminder_id))
-        try:
-            icon_path = resource_path("assets/icons/edit_reminder.svg")
-            if icon_path.exists():
-                self.btn_edit.setIcon(svg_icon(icon_path))
-                self.btn_edit.setIconSize(QSize(18, 18))
-            else:
-                self.btn_edit.setText("✏️")
-                edit_font = QFont()
-                edit_font.setPointSize(13)
-                self.btn_edit.setFont(edit_font)
-        except Exception:
-            self.btn_edit.setText("✏️")
-            edit_font = QFont()
-            edit_font.setPointSize(13)
-            self.btn_edit.setFont(edit_font)
-
-        # Sil butonu
-        self.btn_delete = QPushButton()
-        self.btn_delete.setObjectName("ReminderDeleteBtn")
-        self.btn_delete.setFixedSize(32, 32)
-        self.btn_delete.setToolTip(self._tr("reminder.delete", "Sil"))
+        self.btn_delete = self._action_button("ReminderDeleteBtn", self._tr("reminder.delete", "Sil"))
         self.btn_delete.clicked.connect(lambda: self.on_delete_requested.emit(self.reminder_id))
-        try:
-            icon_path = resource_path("assets/icons/delete_reminder.svg")
-            if icon_path.exists():
-                self.btn_delete.setIcon(svg_icon(icon_path))
-                self.btn_delete.setIconSize(QSize(18, 18))
-            else:
-                self.btn_delete.setText("🗑️")
-                delete_font = QFont()
-                delete_font.setPointSize(13)
-                self.btn_delete.setFont(delete_font)
-        except Exception:
-            self.btn_delete.setText("🗑️")
-            delete_font = QFont()
-            delete_font.setPointSize(13)
-            self.btn_delete.setFont(delete_font)
 
-        # Switch EN SAĞDA
-        self.switch = ToggleSwitch(checked=bool(reminder.get("is_active", 1)))
+        self.switch = ToggleSwitch(checked=bool(self.reminder.get("is_active", 1)))
         self.switch.onToggled(self._on_switch_toggled)
         self.switch.setToolTip(self._tr("reminder.active", "Aktif/Pasif"))
 
-        right_layout.addWidget(self.btn_edit)
-        right_layout.addWidget(self.btn_delete)
-        right_layout.addWidget(self.switch)
+        actions = QHBoxLayout()
+        actions.setContentsMargins(0, 0, 0, 0)
+        actions.setSpacing(4)
+        actions.addWidget(self.btn_edit)
+        actions.addWidget(self.btn_delete)
+        actions.addSpacing(6)
+        actions.addWidget(self.switch)
+        main.addLayout(actions)
+        main.setAlignment(actions, Qt.AlignVCenter)
 
-        main_layout.addLayout(right_layout)
-        
-        # İçeriği güncelle
         self._update_content()
-        
-        # Dil değişimini dinle
         i18n.languageChanged.connect(self._update_content)
-        
-        # Kalan süreyi canlı güncellemek için timer (30 saniyede bir)
+
         self._time_update_timer = QTimer(self)
         self._time_update_timer.timeout.connect(self._update_time_only)
-        self._time_update_timer.start(30000)  # 30 saniye
-        
-        # Widget'ı görünür yap
-        self.setVisible(True)
-        self.show()
-    
+        self._time_update_timer.start(30000)
+
+    def _action_button(self, name: str, tip: str) -> QToolButton:
+        btn = QToolButton()
+        btn.setObjectName(name)
+        btn.setFixedSize(30, 30)
+        btn.setIconSize(QSize(16, 16))
+        btn.setToolTip(tip)
+        btn.setAutoRaise(True)
+        btn.setCursor(Qt.PointingHandCursor)
+        return btn
+
+    @staticmethod
+    def _action_icon(icon_path: str, hover_color) -> QIcon:
+        icon = QIcon()
+        icon.addPixmap(solid_pixmap(icon_path, theme_text_color(0.3), 16), QIcon.Normal)
+        icon.addPixmap(solid_pixmap(icon_path, hover_color, 16), QIcon.Active)
+        return icon
+
     def _tr(self, key: str, fallback: str) -> str:
-        try:
-            v = i18n.t(key)
-        except Exception:
-            v = ""
-        return v if v and v != key else fallback
-    
+        return _tr(key, fallback)
+
+    def _is_active(self) -> bool:
+        return bool(int(self.reminder.get("is_active", 1) or 0))
+
     def _update_content(self):
-        """Widget içeriğini güncelle"""
-        title = self.reminder.get("title", "")
-        description = self.reminder.get("description", "")
-        reminder_time_str = self.reminder.get("reminder_time", "")
-        repeat_type = self.reminder.get("repeat_type", "none")
-        
-        # Başlık
-        self.lbl_title.setText(title if title else self._tr("reminder.no_title", "Başlıksız"))
-        
-        # Açıklama
-        if description and description.strip():
-            self.lbl_description.setText(description)
-            self.lbl_description.show()
-        else:
-            self.lbl_description.hide()
-        
-        # Zaman
-        try:
-            dt = datetime.fromisoformat(reminder_time_str)
-            now = datetime.now()
-            
-            # Geçmiş mi gelecek mi?
-            if dt < now:
-                time_str = "⏰ " + dt.strftime("%d.%m.%Y %H:%M")
-                self.lbl_time.setStyleSheet("color: #f59e0b;")  # Turuncu - geçmiş
-            else:
-                diff = dt - now
-                if diff.days > 0:
-                    time_str = "⏰ " + dt.strftime("%d.%m.%Y %H:%M")
-                else:
-                    hours = diff.seconds // 3600
-                    minutes = (diff.seconds % 3600) // 60
-                    if hours > 0:
-                        time_str = f"⏰ {hours}s {minutes}d sonra"
-                    else:
-                        time_str = f"⏰ {minutes}d sonra"
-                self.lbl_time.setStyleSheet("")  # Normal renk
-            
-            self.lbl_time.setText(time_str)
-        except Exception:
-            self.lbl_time.setText("⏰ " + reminder_time_str)
-        
-        # Tekrar türü
+        title = (self.reminder.get("title") or "").strip()
+        self.lbl_title.setText(title or self._tr("reminder.no_title", "Başlıksız"))
+
+        description = (self.reminder.get("description") or "").strip()
+        self.lbl_description.setText(description)
+        self.lbl_description.setVisible(bool(description))
+        self.lbl_description.setStyleSheet(f"color: {theme_text_color(0.3).name()};")
+        if description:
+            fm = self.lbl_description.fontMetrics()
+            self.lbl_description.setMaximumHeight(fm.lineSpacing() * 2 + 2)
+
         repeat_labels = {
-            "none": "",
-            "daily": self._tr("reminder.repeat.daily", "🔄 Günlük"),
-            "weekly": self._tr("reminder.repeat.weekly", "🔄 Haftalık"),
-            "monthly": self._tr("reminder.repeat.monthly", "🔄 Aylık")
+            "daily": self._tr("reminder.repeat.daily", "Günlük"),
+            "weekly": self._tr("reminder.repeat.weekly", "Haftalık"),
+            "monthly": self._tr("reminder.repeat.monthly", "Aylık"),
         }
-        repeat_text = repeat_labels.get(repeat_type, "")
-        
+        repeat_text = repeat_labels.get(self.reminder.get("repeat_type") or "none", "")
+        self.chip_repeat.setVisible(bool(repeat_text))
         if repeat_text:
-            self.lbl_repeat.setText(repeat_text)
-            self.lbl_repeat.show()
-        else:
-            self.lbl_repeat.hide()
-    
+            self.chip_repeat.set_content(repeat_text, "neutral", theme_text_color(0.35))
+
+        self.btn_edit.setIcon(self._action_icon("assets/icons/edit_reminder.svg", theme_text_color()))
+        self.btn_delete.setIcon(self._action_icon("assets/icons/delete_reminder.svg", DANGER))
+        self._state = ""
+        self._update_time_only()
+
     def _update_time_only(self):
-        """Sadece zaman label'ını güncelle (timer ile çağrılır)"""
+        raw = self.reminder.get("reminder_time", "") or ""
         try:
-            reminder_time_str = self.reminder.get("reminder_time", "")
-            dt = datetime.fromisoformat(reminder_time_str)
-            now = datetime.now()
-            
-            if dt < now:
-                time_str = "⏰ " + dt.strftime("%d.%m.%Y %H:%M")
-                self.lbl_time.setStyleSheet("color: #f59e0b;")
-            else:
-                diff = dt - now
-                if diff.days > 0:
-                    time_str = "⏰ " + dt.strftime("%d.%m.%Y %H:%M")
-                else:
-                    hours = diff.seconds // 3600
-                    minutes = (diff.seconds % 3600) // 60
-                    if hours > 0:
-                        time_str = f"⏰ {hours}s {minutes}d sonra"
-                    else:
-                        time_str = f"⏰ {minutes}d sonra"
-                self.lbl_time.setStyleSheet("")
-            
-            self.lbl_time.setText(time_str)
+            dt = datetime.fromisoformat(raw)
         except Exception:
-            pass
-    
+            self.chip_time.set_content(str(raw), "neutral", theme_text_color(0.35))
+            self._apply_state("inactive" if not self._is_active() else "upcoming")
+            return
+
+        now = datetime.now()
+        when = f"{format_day(dt, now)} {dt.strftime('%H:%M')}"
+        self.chip_time.setToolTip(reminder_locale().toString(dt, "d MMMM yyyy dddd, HH:mm"))
+
+        if not self._is_active():
+            state, text, color = "inactive", when, theme_text_color(0.45)
+        elif dt <= now:
+            state, color = "due", DUE
+            text = f"{self._tr('reminder.past', 'Geçmiş')} · {when}"
+        else:
+            state, color = "upcoming", ACCENT
+            diff = dt - now
+            if diff < timedelta(days=1):
+                later = self._tr("reminder.later", "sonra")
+                text = f"{when} · {format_relative(diff)} {later}"
+            else:
+                text = when
+        self.chip_time.set_content(text, state, color if state != "upcoming" else theme_text_color(0.25))
+        self._apply_state(state)
+
+    def _apply_state(self, state: str):
+        if state == self._state:
+            return
+        self._state = state
+        icon_color = {"due": DUE, "upcoming": readable_on_window(ACCENT)}.get(state, theme_text_color(0.45))
+        self.badge_icon.setPixmap(solid_pixmap("assets/icons/nav_reminder.svg", icon_color, 18))
+        self.lbl_title.setStyleSheet(
+            f"color: {theme_text_color(0.45).name()};" if state == "inactive" else ""
+        )
+        for w in (self, self.badge):
+            w.setProperty("state", state)
+            w.style().unpolish(w)
+            w.style().polish(w)
+
     def _on_switch_toggled(self, state: bool):
-        """Switch değiştiğinde"""
+        self.reminder["is_active"] = 1 if state else 0
+        self._update_time_only()
         self.on_toggle_requested.emit(self.reminder_id, state)
-    
+
     def set_active(self, is_active: bool):
         """Dışarıdan aktif durumu güncelle"""
         old = self.switch.blockSignals(True)
@@ -266,3 +279,4 @@ class ReminderWidget(QWidget):
             self.reminder["is_active"] = 1 if is_active else 0
         finally:
             self.switch.blockSignals(old)
+        self._update_time_only()

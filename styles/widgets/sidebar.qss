@@ -30,10 +30,10 @@
     border: none;
 }
 #SidebarNavButton:checked {
-    background: rgba(59, 130, 246, 0.42);
+    background: rgba(250, 250, 250, 0.22);
 }
 #SidebarNavText { background: transparent; border: none; }
-#SidebarCountBadge {
+#AppSidebar QLabel#SidebarCountBadge {
     background: rgba(127, 127, 127, 0.16);
     border: none;
     border-radius: 8px;
@@ -110,6 +110,116 @@
     background: rgba(148, 163, 184, 0.16);
 }
 
+/* Hatırlatma kartı — ItemCard ile aynı yüzey */
+#ReminderCard {
+    background: rgba(148, 163, 184, 0.07);
+    border: none;
+    border-radius: 14px;
+}
+#ReminderCard:hover {
+    background: rgba(148, 163, 184, 0.13);
+}
+#ReminderCard[state="inactive"] {
+    background: rgba(148, 163, 184, 0.04);
+}
+#ReminderCard QLabel,
+#ReminderCard QFrame,
+#ReminderCard QWidget {
+    background: transparent;
+    border: none;
+}
+#ReminderCard #ReminderBadge {
+    background: rgba(148, 163, 184, 0.14);
+    border-radius: 10px;
+}
+#ReminderCard #ReminderBadge[state="upcoming"] {
+    background: rgba(250, 250, 250, 0.14);
+}
+#ReminderCard #ReminderBadge[state="due"] {
+    background: rgba(245, 158, 11, 0.16);
+}
+#ReminderTitle {
+    font-size: 10.5pt;
+    font-weight: 600;
+}
+#ReminderDescription {
+    font-size: 9pt;
+}
+#ReminderCard #ReminderChip {
+    background: rgba(148, 163, 184, 0.12);
+    border-radius: 6px;
+}
+#ReminderCard #ReminderChip[state="due"] {
+    background: rgba(245, 158, 11, 0.14);
+}
+#ReminderChipText {
+    font-size: 8.5pt;
+    font-weight: 500;
+}
+#ReminderCard #ReminderEditBtn,
+#ReminderCard #ReminderDeleteBtn {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 0;
+}
+#ReminderCard #ReminderEditBtn:hover {
+    background: rgba(148, 163, 184, 0.16);
+}
+#ReminderCard #ReminderDeleteBtn:hover {
+    background: rgba(239, 68, 68, 0.14);
+}
+
+QPushButton[class~="accent"]:disabled {
+    background: rgba(250, 250, 250, 0.16);
+    border-color: transparent;
+    color: rgba(255, 255, 255, 0.55);
+}
+
+/* Hatırlatma diyaloğu */
+#ReminderDialogTitle {
+    font-size: 13pt;
+    font-weight: 600;
+    background: transparent;
+}
+#ReminderFieldLabel {
+    font-size: 9pt;
+    font-weight: 600;
+    background: transparent;
+}
+#ReminderHint {
+    font-size: 9pt;
+    background: transparent;
+}
+#ReminderDateButton {
+    text-align: left;
+}
+#ReminderDateButton:hover {
+    border-color: rgba(250, 250, 250, 0.5);
+}
+#ReminderDateButton QLabel {
+    background: transparent;
+    border: none;
+}
+#ReminderTimeEdit {
+    padding: 6px 10px;
+}
+#ReminderDescriptionEdit QWidget {
+    background: transparent;
+}
+QPushButton#ReminderQuickChip {
+    background: rgba(148, 163, 184, 0.10);
+    border: none;
+    border-radius: 8px;
+    padding: 5px 12px;
+}
+QPushButton#ReminderQuickChip:hover {
+    background: rgba(250, 250, 250, 0.16);
+}
+QPushButton#ReminderQuickChip:pressed {
+    background: rgba(250, 250, 250, 0.26);
+}
+
 #SkeletonCard {
     background: rgba(148, 163, 184, 0.07);
     border: none;
@@ -178,7 +288,7 @@
     padding: 6px 12px;
 }
 #FilterChip:checked {
-    background: rgba(59, 130, 246, 0.45);
+    background: rgba(250, 250, 250, 0.24);
 }
 #ViewModeBtn {
     background: rgba(148, 163, 184, 0.08);
@@ -187,7 +297,7 @@
     padding: 6px 10px;
 }
 #ViewModeBtn:checked {
-    background: rgba(59, 130, 246, 0.45);
+    background: rgba(250, 250, 250, 0.24);
 }
 
 /* Üst araç çubuğu butonları daha yumuşak */

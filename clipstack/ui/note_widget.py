@@ -3,7 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QLabel, QHBoxLayout, QToolButton,
-    QDialog, QTextEdit, QPushButton, QInputDialog,
+    QDialog, QTextEdit, QPushButton, QInputDialog, QMenu,
 )
 
 from .card_common import (
@@ -51,7 +51,10 @@ class NoteWidget(QWidget):
         top.addWidget(self.lbl_title, 1)
 
         self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
-        self.btn_more.clicked.connect(self._expand)
+        # Metin kartlarındaki gibi açılır menü (önceden doğrudan düzenleyiciyi açıyordu)
+        self.btn_more.clicked.connect(
+            lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
+        )
         top.addWidget(self.btn_more)
         self.v.addLayout(top)
 
@@ -112,22 +115,31 @@ class NoteWidget(QWidget):
         self.on_copy_requested.emit(self.note_id, None, self.content)
 
     def _expand(self):
-        dlg = QDialog(self)
-        dlg.setWindowTitle("Not")
-        dlg.resize(560, 420)
-        lay = QVBoxLayout(dlg)
+        from .card_dialog import CardDialog
+        from .line_icons import line_icon
+
+        meta = format_card_date(self.created_at)
+        dlg = CardDialog(
+            self.window(),
+            title="Notu Düzenle",
+            subtitle=" · ".join(x for x in (meta, f"{len(self.content)} karakter") if x),
+            icon="note",
+            size=(600, 460),
+        )
+        lay = dlg.body_layout()
         edit = QTextEdit()
+        edit.setObjectName("NoteEditText")
+        edit.setAcceptRichText(False)
         edit.setPlainText(self.content)
+        edit.textChanged.connect(lambda: dlg.set_subtitle(
+            " · ".join(x for x in (meta, f"{len(edit.toPlainText())} karakter") if x)
+        ))
         lay.addWidget(edit, 1)
-        row = QHBoxLayout()
-        btn_save = QPushButton("Kaydet")
-        btn_del = QPushButton("Sil")
-        btn_close = QPushButton("Kapat")
-        row.addStretch(1)
-        row.addWidget(btn_del)
-        row.addWidget(btn_save)
-        row.addWidget(btn_close)
-        lay.addLayout(row)
+        dlg.add_header_action(line_icon("trash"), "Notu sil",
+                              lambda: (self.on_delete_requested.emit(self.note_id), dlg.reject()))
+        btn_save = dlg.add_footer_buttons(cancel_text="İptal", ok_text="Kaydet", ok_slot=lambda: save())
+        btn_del = None
+        btn_close = dlg.btn_cancel
 
         def save():
             self.content = edit.toPlainText()
@@ -140,10 +152,19 @@ class NoteWidget(QWidget):
                 self.preview.setText(self._shorten(self.content, 280))
             dlg.accept()
 
-        btn_save.clicked.connect(save)
-        btn_del.clicked.connect(lambda: (self.on_delete_requested.emit(self.note_id), dlg.reject()))
-        btn_close.clicked.connect(dlg.reject)
+        edit.setFocus()
         dlg.exec()
+
+    def _show_context_menu(self, global_pos):
+        menu = QMenu(self)
+        menu.addAction("Kopyala", self._copy)
+        menu.addAction("Düzenle…", self._expand)
+        menu.addSeparator()
+        menu.addAction("Sil", lambda: self.on_delete_requested.emit(self.note_id))
+        menu.exec(global_pos)
+
+    def contextMenuEvent(self, event):
+        self._show_context_menu(event.globalPos())
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

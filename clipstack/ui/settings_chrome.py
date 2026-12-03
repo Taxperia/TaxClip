@@ -298,7 +298,8 @@ QPushButton:focus, QToolButton:focus {
     outline: none;
 }
 
-QPushButton#SecurityActionButton {
+QPushButton#SecurityActionButton,
+QPushButton#SettingsActionButton {
     padding: 4px 10px;
     min-height: 20px;
     max-height: 20px;
@@ -340,7 +341,7 @@ QPushButton#SettingsNavBtn {
 }
 
 QPushButton#SettingsNavBtn:hover {
-    background: #1C1C1C;
+    background: #2A2A2A;
     color: #E0E0E0;
     border: none;
 }
@@ -502,15 +503,45 @@ _THEME_PALETTES = {
         "strong": "#F5F5F5", "muted": "#999999", "subtle": "#777777",
         "divider": "#2A2A2A", "control_bg": "#1A1A1A",
         "control_text": "#E8E8E8", "control_border": "#2A2A2A",
-        "focus": "#3B82F6", "hover_bg": "#252525",
+        "focus": "#FAFAFA", "hover_bg": "#252525",
         "hover_border": "#404040", "disabled_text": "#666666",
         "disabled_bg": "#151515", "nav": "#888888",
         "nav_hover": "#CCCCCC", "nav_active": "#F5F5F5",
         "close": "#AAAAAA", "secondary": "#C8C8C8",
-        "accent": "#2563EB", "accent_text": "#F9FAFB",
-        "accent_hover": "#1D4ED8", "accent_pressed": "#1E3A8A",
+        "accent": "#FAFAFA", "accent_text": "#0A0A0A",
+        "accent_hover": "#E5E5E5", "accent_pressed": "#D4D4D8",
         "scrollbar": "#2A2A2A", "scrollbar_hover": "#353535",
-        "toggle_off": "#303030", "knob": "#FFFFFF",
+        "toggle_on": "#3B82F6", "toggle_off": "#303030", "knob": "#FFFFFF",
+    },
+    "graphite": {
+        "bg": "#151515", "border": "#333333", "text": "#E8E8E8",
+        "strong": "#F5F5F5", "muted": "#A0A0A0", "subtle": "#808080",
+        "divider": "#333333", "control_bg": "#202020",
+        "control_text": "#E8E8E8", "control_border": "#333333",
+        "focus": "#FAFAFA", "hover_bg": "#2B2B2B",
+        "hover_border": "#4A4A4A", "disabled_text": "#6E6E6E",
+        "disabled_bg": "#1C1C1C", "nav": "#909090",
+        "nav_hover": "#D0D0D0", "nav_active": "#F5F5F5",
+        "close": "#B0B0B0", "secondary": "#CCCCCC",
+        "accent": "#FAFAFA", "accent_text": "#151515",
+        "accent_hover": "#E5E5E5", "accent_pressed": "#D4D4D8",
+        "scrollbar": "#333333", "scrollbar_hover": "#3D3D3D",
+        "toggle_on": "#3B82F6", "toggle_off": "#383838", "knob": "#FFFFFF",
+    },
+    "black": {
+        "bg": "#050505", "border": "#262626", "text": "#E5E5E5",
+        "strong": "#FAFAFA", "muted": "#8F8F8F", "subtle": "#666666",
+        "divider": "#262626", "control_bg": "#141414",
+        "control_text": "#E5E5E5", "control_border": "#262626",
+        "focus": "#FAFAFA", "hover_bg": "#1F1F1F",
+        "hover_border": "#333333", "disabled_text": "#525252",
+        "disabled_bg": "#0D0D0D", "nav": "#8F8F8F",
+        "nav_hover": "#D4D4D4", "nav_active": "#FAFAFA",
+        "close": "#A3A3A3", "secondary": "#C4C4C4",
+        "accent": "#FAFAFA", "accent_text": "#0A0A0A",
+        "accent_hover": "#E5E5E5", "accent_pressed": "#D4D4D8",
+        "scrollbar": "#262626", "scrollbar_hover": "#333333",
+        "toggle_on": "#3B82F6", "toggle_off": "#262626", "knob": "#FFFFFF",
     },
     "light": {
         "bg": "#F8FAFC", "border": "#CBD5E1", "text": "#0F172A",
@@ -587,41 +618,20 @@ _THEME_PALETTES = {
         "scrollbar": "#00661A", "scrollbar_hover": "#009926",
         "toggle_off": "#004D14", "knob": "#FFFFFF",
     },
-    "ocean": {
-        "bg": "#0A1929", "border": "#1E5A78", "text": "#FFFFFF",
-        "strong": "#FFFFFF", "muted": "#B3D9F2", "subtle": "#79A9C5",
-        "divider": "#1E4B66", "control_bg": "#16364D",
-        "control_text": "#FFFFFF", "control_border": "#297EAA",
-        "focus": "#29B6F6", "hover_bg": "#1A4A68",
-        "hover_border": "#29B6F6", "disabled_text": "#79A9C5",
-        "disabled_bg": "#10283A", "nav": "#B3D9F2",
-        "nav_hover": "#80DEEA", "nav_active": "#4DD0E1",
-        "close": "#C6E6F5", "secondary": "#C6E6F5",
-        "accent": "#0288D1", "accent_text": "#FFFFFF",
-        "accent_hover": "#039BE5", "accent_pressed": "#0277BD",
-        "scrollbar": "#236184", "scrollbar_hover": "#2C7CA4",
-        "toggle_off": "#23516A", "knob": "#FFFFFF",
-    },
-    "retro": {
-        "bg": "#2673BF", "border": "#7591B8", "text": "#FFFFFF",
-        "strong": "#FFFFFF", "muted": "#D8E8FA", "subtle": "#B8D0EC",
-        "divider": "#7591B8", "control_bg": "#FFFFFF",
-        "control_text": "#000000", "control_border": "#7591B8",
-        "focus": "#3689D9", "hover_bg": "#E8F2FF",
-        "hover_border": "#A0A0A0", "disabled_text": "#777777",
-        "disabled_bg": "#D8D8D8", "nav": "#D8E8FA",
-        "nav_hover": "#FFFFFF", "nav_active": "#FFFFFF",
-        "close": "#FFFFFF", "secondary": "#FFFFFF",
-        "accent": "#2E68B0", "accent_text": "#FFFFFF",
-        "accent_hover": "#3B7EC9", "accent_pressed": "#1F4F8B",
-        "scrollbar": "#D8D8D8", "scrollbar_hover": "#B8B8B8",
-        "toggle_off": "#7591B8", "knob": "#FFFFFF",
-    },
 }
 
 
 def settings_palette(theme_key: str) -> dict[str, str]:
     palette = dict(_BASE_PALETTE)
+    try:
+        from ..theme_presets import EXTRA_BY_KEY, settings_palette_for
+
+        extra = EXTRA_BY_KEY.get(theme_key)
+        if extra is not None:
+            palette.update(_THEME_PALETTES["dark" if extra.dark else "light"])
+            return settings_palette_for(theme_key, palette)
+    except Exception:
+        pass
     palette.update(_THEME_PALETTES.get(theme_key, _THEME_PALETTES["default"]))
     return palette
 
@@ -674,7 +684,244 @@ def build_settings_style(theme_key: str) -> str:
         f" background: {palette['accent_pressed']};"
         "}\n"
     )
+    # Sayı kutularının ok butonları ve açılır listelerin aşağı oku
+    try:
+        from ..utils import spin_arrow_qss, combo_arrow_qss
+
+        style += spin_arrow_qss(palette["secondary"])
+        style += combo_arrow_qss(palette["secondary"])
+    except Exception:
+        pass
+    accent = QColor(palette["accent"])
+    if accent.lightness() > 200:  # Koyu/Mono temada accent beyaz: kart vurgusu için mavi
+        accent = QColor(palette.get("toggle_on", "#3B82F6"))
+    acc = f"rgba({accent.red()},{accent.green()},{accent.blue()},"
+    style += f"""
+QWidget#ThemeGrid, QWidget#TrayIconGrid, QWidget#ThemeMoreGrid,
+QWidget#qt_scrollarea_vcontainer, QWidget#qt_scrollarea_hcontainer, QScrollArea {{
+    background: transparent;
+}}
+QPushButton#BrowseButton {{
+    padding: 0;
+    min-height: 0;
+    border-radius: 8px;
+}}
+QPushButton#ClearIconButton {{
+    background: transparent;
+    border: none;
+    padding: 0;
+    min-height: 0;
+    border-radius: 15px;
+}}
+QPushButton#ClearIconButton:hover {{ background: {palette['hover_bg']}; }}
+QPushButton#ClearIconButton:pressed {{ background: {palette['hover_border']}; }}
+QToolButton#TrayIconCard, QToolButton#ThemeCard {{
+    background: {palette['control_bg']};
+    color: {palette['secondary']};
+    border: 1px solid {palette['control_border']};
+    border-radius: 12px;
+    padding: 8px 4px 6px 4px;
+    font-size: 11px;
+}}
+QToolButton#TrayIconCard:hover, QToolButton#ThemeCard:hover {{
+    border-color: {palette['hover_border']};
+    background: {palette['hover_bg']};
+}}
+QToolButton#TrayIconCard:checked, QToolButton#ThemeCard:checked {{
+    border: 2px solid {accent.name()};
+    background: {acc}0.14);
+    color: {palette['strong']};
+    font-weight: 600;
+}}
+"""
     return style
+
+
+def _folder_icon(color: str) -> QIcon:
+    """İnce çizgili klasör ikonu (gözat butonları için)."""
+    pm = QPixmap(36, 36)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    pen = QPen(QColor(color), 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    p.setPen(pen)
+    p.drawPath(_path(
+        "M 5 10 C 5 8.6 6 7.6 7.4 7.6 L 13.4 7.6 L 16.4 10.6 L 28.6 10.6 "
+        "C 30 10.6 31 11.6 31 13 L 31 26.4 C 31 27.8 30 28.8 28.6 28.8 "
+        "L 7.4 28.8 C 6 28.8 5 27.8 5 26.4 Z"
+    ))
+    p.drawLine(QPointF(5, 15.2), QPointF(31, 15.2))
+    p.end()
+    pm.setDevicePixelRatio(2.0)
+    return QIcon(pm)
+
+
+def _plus_icon(color: str) -> QIcon:
+    pm = QPixmap(64, 64)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(color), 4, Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap))
+    p.drawRoundedRect(QRectF(8, 8, 48, 48), 10, 10)
+    p.setPen(QPen(QColor(color), 4.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.drawLine(QPointF(32, 22), QPointF(32, 42))
+    p.drawLine(QPointF(22, 32), QPointF(42, 32))
+    p.end()
+    return QIcon(pm)
+
+
+def theme_preview_pixmap(key: str, width: int = 104, height: int = 58) -> QPixmap:
+    """Tema önizlemesi (zemin, kenar çubuğu, kartlar, vurgu). 104x58 ızgarada çizilip ölçeklenir."""
+    from ..theme_presets import swatch_colors
+
+    c = swatch_colors(key)
+    s = 2
+    pm = QPixmap(width * s, height * s)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(s * width / 104.0, s * height / 58.0)
+    w, h = 104, 58
+    fg = QColor(c["fg"])
+    border = QColor(fg)
+    border.setAlphaF(0.18)
+    p.setPen(QPen(border, 0.8))
+    p.setBrush(QColor(c["bg"]))
+    p.drawRoundedRect(QRectF(0.5, 0.5, w - 1, h - 1), 6, 6)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(c["side"]))
+    p.drawRoundedRect(QRectF(1, 1, 24, h - 2), 5, 5)
+    line = QColor(fg)
+    line.setAlphaF(0.35)
+    for i in range(4):
+        p.setBrush(QColor(c["accent"]) if i == 0 else line)
+        p.drawRoundedRect(QRectF(6, 8 + i * 9, 13 if i else 14, 3.4), 1.7, 1.7)
+    for x in (31, 67):
+        p.setBrush(QColor(c["card"]))
+        p.drawRoundedRect(QRectF(x, 9, 32, 40), 4, 4)
+        p.setBrush(line)
+        p.drawRoundedRect(QRectF(x + 5, 16, 22, 3), 1.5, 1.5)
+        p.drawRoundedRect(QRectF(x + 5, 23, 16, 3), 1.5, 1.5)
+        p.setBrush(QColor(c["accent"]))
+        p.drawEllipse(QPointF(x + 25, 42), 3, 3)
+    p.end()
+    pm.setDevicePixelRatio(s)
+    return pm
+
+
+def more_themes_pixmap(color: str, width: int = 104, height: int = 58) -> QPixmap:
+    """'Daha fazla tema': ek temaların vurgu renkleri + artı, kesik çizgili çerçeve."""
+    from ..theme_presets import EXTRA_THEMES
+
+    s = 2
+    pm = QPixmap(width * s, height * s)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.scale(s * width / 104.0, s * height / 58.0)
+    p.setPen(QPen(QColor(color), 1.0, Qt.PenStyle.DashLine))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(0.5, 0.5, 103, 57), 6, 6)
+    p.setPen(Qt.PenStyle.NoPen)
+    for i, col in enumerate([t.accent for t in EXTRA_THEMES][:6]):
+        p.setBrush(QColor(col))
+        p.drawEllipse(QPointF(22 + i * 12, 22), 5.2, 5.2)
+    p.setPen(QPen(QColor(color), 2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.drawLine(QPointF(52, 33), QPointF(52, 47))
+    p.drawLine(QPointF(45, 40), QPointF(59, 40))
+    p.end()
+    pm.setDevicePixelRatio(s)
+    return pm
+
+
+def theme_preview_icon(key: str) -> QIcon:
+    return QIcon(theme_preview_pixmap(key))
+
+
+def more_themes_icon(color: str) -> QIcon:
+    return QIcon(more_themes_pixmap(color))
+
+
+class ThemeTile(QAbstractButton):
+    """Kutusuz tema seçim karosu: büyük önizleme + altında ad; seçiliyken vurgu halkası."""
+
+    PREVIEW_W, PREVIEW_H = 156, 87
+    PAD = 4
+    LABEL_H = 24
+
+    def __init__(self, label: str, pixmap: QPixmap, parent=None):
+        super().__init__(parent)
+        self.setCheckable(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self._pixmap = pixmap
+        self._label = label
+        self._text = QColor("#E8E8E8")
+        self._muted = QColor("#9A9A9A")
+        self._accent = QColor("#3B82F6")
+        self._hover = QColor("#4A4A4A")
+        self.setToolTip(label)
+        self.setFixedSize(self.PREVIEW_W + 2 * self.PAD, self.PREVIEW_H + 2 * self.PAD + self.LABEL_H)
+
+    def set_preview(self, pixmap: QPixmap, label: str | None = None):
+        self._pixmap = pixmap
+        if label is not None:
+            self._label = label
+            self.setToolTip(label)
+        self.update()
+
+    def set_colors(self, text: str, muted: str, accent: str, hover: str):
+        self._text, self._muted, self._accent, self._hover = QColor(text), QColor(muted), QColor(accent), QColor(hover)
+        self.update()
+
+    def enterEvent(self, e):
+        self.update()
+        super().enterEvent(e)
+
+    def leaveEvent(self, e):
+        self.update()
+        super().leaveEvent(e)
+
+    def paintEvent(self, _e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        prev = QRectF(self.PAD, self.PAD, self.PREVIEW_W, self.PREVIEW_H)
+        path = QPainterPath()
+        path.addRoundedRect(prev, 9, 9)
+        p.save()
+        p.setClipPath(path)
+        p.drawPixmap(prev.toRect(), self._pixmap)
+        p.restore()
+        ring = prev.adjusted(-2.5, -2.5, 2.5, 2.5)
+        if self.isChecked():
+            p.setPen(QPen(self._accent, 2.4))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(ring, 11, 11)
+        elif self.underMouse():
+            p.setPen(QPen(self._hover, 1.6))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawRoundedRect(ring, 11, 11)
+        f = self.font()
+        f.setPointSizeF(max(8.5, f.pointSizeF() - 0.5))
+        f.setBold(self.isChecked())
+        p.setFont(f)
+        p.setPen(self._text if (self.isChecked() or self.underMouse()) else self._muted)
+        text_rect = QRectF(0, self.PAD * 2 + self.PREVIEW_H, self.width(), self.LABEL_H)
+        p.drawText(text_rect, int(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignVCenter), self._label)
+        p.end()
+
+
+def make_browse_button(tooltip: str = "Gözat", color: str | None = None) -> QPushButton:
+    """Giriş alanıyla aynı yükseklikte, klasör ikonlu gözat butonu."""
+    btn = QPushButton()
+    btn.setObjectName("BrowseButton")
+    btn.setFixedSize(38, 38)
+    btn.setCursor(Qt.CursorShape.PointingHandCursor)
+    btn.setToolTip(tooltip)
+    btn.setIcon(_folder_icon(color or "#A5A6AF"))
+    btn.setIconSize(QSize(18, 18))
+    return btn
 
 
 class SettingsCloseButton(QPushButton):
@@ -732,7 +979,7 @@ class SettingsNavButton(QPushButton):
         self.clicked.connect(lambda: self.activated.emit(self.index))
 
     def _refresh_text(self):
-        self.setText(self._label)
+        self.setText(str(self._label).replace("&", "&&"))
 
     def set_label(self, label: str):
         self._label = label
@@ -783,14 +1030,17 @@ class SettingRow(QWidget):
         text_col = QVBoxLayout()
         text_col.setSpacing(3)
         text_col.setContentsMargins(0, 0, 0, 0)
-        self.title_label = QLabel(title)
+        # Etiketler baştan bu satıra bağlı oluşturulmalı: sahipsiz bir QLabel'ı
+        # setVisible(True) yapmak onu ayrı bir pencere olarak açar. Ayarlar
+        # açılırken ~127 etiket kısa süre pencere olarak yanıp sönüyordu.
+        self.title_label = QLabel(title, self)
         self.title_label.setObjectName("SettingRowTitle")
         self.title_label.setWordWrap(True)
-        self.title_label.setVisible(bool(title))
-        self.desc_label = QLabel(description)
+        self.title_label.setHidden(not title)
+        self.desc_label = QLabel(description, self)
         self.desc_label.setObjectName("SettingRowDesc")
         self.desc_label.setWordWrap(True)
-        self.desc_label.setVisible(bool(description))
+        self.desc_label.setHidden(not description)
         text_col.addWidget(self.title_label)
         text_col.addWidget(self.desc_label)
         row.addLayout(text_col, 1)
@@ -802,6 +1052,7 @@ class SettingRow(QWidget):
         outer.addLayout(row)
         div = QFrame()
         div.setObjectName("SettingRowDivider")
+        self.divider = div
         div.setFrameShape(QFrame.Shape.NoFrame)
         outer.addWidget(div)
         self.setMinimumHeight(64)
@@ -965,10 +1216,15 @@ def _settings_nav_icon(name: str, color: str) -> QIcon:
         painter.drawEllipse(QPointF(13.0, 8.0), 0.7, 0.7)
         painter.drawPath(_path("M 8.8 15.5 C 8.0 13.2 10.4 11.8 12.1 12.8"))
     elif name == "behavior":
-        painter.drawLine(QPointF(9, 2.5), QPointF(9, 12.5))
-        painter.drawLine(QPointF(5.8, 9.5), QPointF(9, 12.7))
-        painter.drawLine(QPointF(12.2, 9.5), QPointF(9, 12.7))
-        painter.drawLine(QPointF(3, 15.0), QPointF(15, 15.0))
+        # Fare imleci + tıklama çizgileri (etkileşim)
+        painter.drawPath(_path(
+            "M 6.2 5.6 L 6.2 15.4 L 8.7 13.0 L 10.6 16.6 L 12.3 15.8 "
+            "L 10.4 12.3 L 13.8 12.3 Z"
+        ))
+        painter.drawLine(QPointF(6.2, 1.8), QPointF(6.2, 3.2))
+        painter.drawLine(QPointF(2.6, 5.6), QPointF(4.0, 5.6))
+        painter.drawLine(QPointF(3.4, 2.8), QPointF(4.4, 3.8))
+        painter.drawLine(QPointF(9.0, 2.8), QPointF(8.0, 3.8))
     elif name == "security":
         painter.drawPath(_path(
             "M 9 2.2 L 14.3 4.4 L 13.6 11.5 "

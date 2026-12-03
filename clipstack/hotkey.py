@@ -8,6 +8,7 @@ MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
 MOD_SHIFT = 0x0004
 MOD_WIN = 0x0008
+MOD_NOREPEAT = 0x4000  # Basılı tutunca tekrar tetiklenmesin
 WM_HOTKEY = 0x0312
 
 user32 = ctypes.windll.user32
@@ -104,7 +105,7 @@ class HotkeyManager:
 
     def _run(self, mods: int, vk: int):
         self._tid = kernel32.GetCurrentThreadId()
-        if not user32.RegisterHotKey(None, self._hotkey_id, mods, vk):
+        if not user32.RegisterHotKey(None, self._hotkey_id, mods | MOD_NOREPEAT, vk):
             self._registered = False
             return
         self._registered = True

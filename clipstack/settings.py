@@ -26,6 +26,7 @@ class Settings:
             "first_run": True,
             "language": "tr",
             "theme": "default",
+            "ui_font_family": "",                 # Arayüz yazı tipi ("" = sistem varsayılanı)
             "hide_after_copy": False,
             "stay_on_top": False,
             "animations": True,
@@ -38,6 +39,9 @@ class Settings:
             "launch_at_startup": True,
             "hotkey": "windows+v",
             "hotkey_screenshot": "ctrl+shift+s",  # Tam ekran screenshot
+            "hotkey_paste_cycle": "ctrl+alt+v",   # Basılı tut + V V V: son içerikler arasında dolaş
+            "hotkey_paste_picker": "alt+shift+v", # İmleç yanında seçim menüsü
+            "quick_paste_count": 5,               # Hızlı yapıştırmada gösterilecek öğe sayısı
             "pause_recording": False,
             "encrypt_data": False,                # Şifreleme aktif mi?
             "encryption_password_hash": "",       # PBKDF2 doğrulayıcı; parola değildir
@@ -52,6 +56,9 @@ class Settings:
             "reminder_sound_file": "default",         # Ses dosyası yolu (default = sistem sesi)
             "reminder_notification_type": "system",   # "system" veya "app" (uygulama içi)
             "reminder_show_popup": True,              # Popup pencere göster
+            "reminder_popup_position": "center",      # top_left/top_center/top_right/center/bottom_*/custom
+            "reminder_popup_animation": "slide",      # slide/fade/pop/bounce/none
+            "reminder_popup_custom_pos": None,        # "custom" konumda sürüklenip bırakılan yer [x, y]
             "reminder_auto_snooze": False,            # Otomatik erteleme
             "reminder_snooze_minutes": 5,             # Erteleme süresi (dakika)
             "ocr_enabled": False,                     # OCR (Optik Karakter Tanıma) aktif mi?
@@ -93,6 +100,10 @@ class Settings:
                                 migrated_protected[key] = value
                             dirty = True
                     self._data.update(loaded)
+                    # Kaldırılan temalar (Ocean, Retro) -> Varsayılan
+                    if self._data.get("theme") in ("ocean", "retro"):
+                        self._data["theme"] = "default"
+                        dirty = True
                     if dirty:
                         self.save()
             except Exception:

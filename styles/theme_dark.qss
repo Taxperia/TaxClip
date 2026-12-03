@@ -12,7 +12,8 @@ QScrollArea { border: none; }
     border: none;
 }
 
-QLineEdit, QComboBox, QSpinBox {
+QLineEdit, QComboBox, QSpinBox,
+#ReminderDateButton, #ReminderTimeEdit, #ReminderDescriptionEdit {
   background: #1a1a1a; 
   color: #e8e8e8; 
   border: 1px solid #2a2a2a; 
@@ -22,7 +23,8 @@ QLineEdit, QComboBox, QSpinBox {
 QComboBox {
   padding: 6px 30px 6px 10px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { 
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
+#ReminderTimeEdit:focus, #ReminderDescriptionEdit:focus { 
     border: 1px solid #404040; 
     background: #1f1f1f;
 }
@@ -58,18 +60,18 @@ QPushButton:hover { background: #252525; }
 QPushButton:pressed { background: #151515; }
 
 QPushButton[class~="accent"] {
-    background: #2563eb;
-    border-color: #3b82f6;
-    color: #f9fafb;
+    background: #fafafa;
+    border-color: #fafafa;
+    color: #0a0a0a;
     font-weight: 600;
 }
 QPushButton[class~="accent"]:hover {
-    background: #1d4ed8;
-    border-color: #60a5fa;
+    background: #e5e5e5;
+    border-color: #e5e5e5;
 }
 QPushButton[class~="accent"]:pressed {
-    background: #1e3a8a;
-    border-color: #3b82f6;
+    background: #d4d4d8;
+    border-color: #d4d4d8;
 }
 
 QTabBar::tab { 
@@ -132,79 +134,6 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { 
     background: transparent; 
-}
-
-/* === HATIRLATMA KARTI - KOMPAKT KOYU TASARIM === */
-#ReminderCard {
-    background: #1d1d21;
-    border: 1px solid #2a2a2f;
-    border-radius: 16px;
-    min-height: 72px;
-}
-
-#ReminderCard:hover {
-    background: #232327;
-    border: 1px solid #33333a;
-}
-
-#ReminderTitle {
-    font-size: 11pt;
-    font-weight: 600;
-    color: #f4f4f6;
-    background: transparent;
-}
-
-#ReminderDescription {
-    font-size: 9pt;
-    color: #c0c0c6;
-    background: transparent;
-}
-
-#ReminderTime {
-    font-size: 9pt;
-    color: #9a9aa0;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderRepeat {
-    font-size: 8.5pt;
-    color: #f97316;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderEditBtn,
-#ReminderDeleteBtn {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 8px;
-    font-size: 11pt;
-}
-
-#ReminderEditBtn {
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    color: #d6d6da;
-}
-
-#ReminderEditBtn:hover {
-    background: rgba(255, 255, 255, 0.09);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-    color: #ffffff;
-}
-
-#ReminderDeleteBtn {
-    background: rgba(239, 68, 68, 0.18);
-    border: 1px solid rgba(239, 68, 68, 0.32);
-    color: #fda4a4;
-}
-
-#ReminderDeleteBtn:hover {
-    background: rgba(239, 68, 68, 0.24);
-    border: 1px solid rgba(239, 68, 68, 0.45);
-    color: #fecaca;
 }
 
 /* Tooltip - Okunabilir stil */

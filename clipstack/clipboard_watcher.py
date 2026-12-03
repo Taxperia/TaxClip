@@ -13,9 +13,19 @@ from PySide6.QtCore import QObject, Signal, QMimeData, QBuffer, QByteArray, QIOD
 from PySide6.QtGui import QClipboard, QImage, QTextDocument
 from .storage import Storage, ClipItemType
 from .sensitive_detector import get_sensitive_detector, contains_sensitive_data
-from .win_process import get_foreground_process_name
+from .win_process import (
+    get_clipboard_owner_process_name,
+    get_clipboard_sequence_number,
+    get_foreground_process_name,
+)
 
 ZERO_WIDTH = "\u200b\u200c\u200d\uFEFF"
+OBJECT_REPLACEMENT = "\ufffc"
+
+# Ekran alıntısı araçları panoyu birkaç adımda / gecikmeli render ile doldurur.
+_SETTLE_DELAY_MS = 150
+_RETRY_DELAYS_MS = (150, 350, 750, 1500)
+_RETRY = object()
 
 _url_like_re = re.compile(
     r"^(?:https?:\/\/)?(?:www\.)?[\w\-\.]+\.[a-zA-Z]{2,}(?:[\/\?#][^\s]*)?$",
@@ -109,20 +119,63 @@ class ClipboardWatcher(QObject):
         # Dedupe süresini ayarlardan al (ms -> saniye)
         self._dedupe_window_sec = settings.get("dedupe_window_ms", 1200) / 1000.0
         self._clear_timer: QTimer | None = None
-        self.clipboard.dataChanged.connect(self._on_clip_changed)
         self.sensitive_detector = get_sensitive_detector(settings)
+
+        self._settle_timer = QTimer(self)
+        self._settle_timer.setSingleShot(True)
+        self._settle_timer.timeout.connect(self._on_clip_changed)
+        self._retry_timer = QTimer(self)
+        self._retry_timer.setSingleShot(True)
+        self._retry_timer.timeout.connect(self._on_clip_changed)
+        self._retry_attempt = 0
+        self._handled_seq: int | None = get_clipboard_sequence_number()
+        self.clipboard.dataChanged.connect(self._on_data_changed)
 
         # Windows'ta dataChanged sinyali bazen tetiklenmiyor — polling fallback
         self._poll_timer = QTimer(self)
-        self._poll_timer.setInterval(1500)
+        self._poll_timer.setInterval(500 if self._handled_seq is not None else 1500)
         self._poll_timer.timeout.connect(self._poll_clipboard)
         self._poll_timer.start()
         self._last_poll_text: str | None = None
         self._last_poll_img_fp: str | None = None
+        self._ignore_until: float = 0.0
         print("[CLIPBOARD] Watcher başlatıldı (dataChanged + polling fallback)")
 
     def set_paused(self, paused: bool):
         self._paused = paused
+        if paused:
+            self._settle_timer.stop()
+            self._retry_timer.stop()
+        else:
+            # Duraklatma sırasında kopyalananlar devam edince yakalanmasın.
+            self._handled_seq = get_clipboard_sequence_number()
+
+    def ignore_own_change(self, text: str | None = None, window_sec: float = 1.5):
+        """Uygulamanın kendi pano yazımını (hızlı yapıştırma) geçmişe tekrar ekleme."""
+        self._ignore_until = time.time() + max(0.2, window_sec)
+        self._settle_timer.stop()
+        self._retry_timer.stop()
+        self._retry_attempt = 0
+        self._handled_seq = get_clipboard_sequence_number()
+        if text:
+            self._last_poll_text = text.strip()
+
+    def _on_data_changed(self):
+        if self._paused:
+            return
+        self._retry_attempt = 0
+        self._retry_timer.stop()
+        self._settle_timer.start(_SETTLE_DELAY_MS)
+
+    @staticmethod
+    def _is_image_only(md: QMimeData | None) -> bool:
+        """Panoda yalnızca görsel var mı (metin/dosya yok; HTML varsa sadece <img>)."""
+        if md is None or not md.hasImage() or md.hasText() or _paths_from_mime(md):
+            return False
+        if md.hasHtml():
+            plain = strip_invisible(html_to_plain_text(md.html())).replace(OBJECT_REPLACEMENT, "")
+            return not plain.strip()
+        return True
 
     def _excluded_apps(self) -> set[str]:
         raw = self.settings.get("excluded_apps", "") if self.settings else ""
@@ -137,14 +190,16 @@ class ClipboardWatcher(QObject):
         }
         return {x.lower() for x in items} | defaults
 
-    def _should_skip_source_app(self, process_name: str | None) -> bool:
+    def _should_skip_source_app(self, process_name: str | None, image_only: bool = False) -> bool:
         if not self.settings or not self.settings.get("exclude_apps_enabled", True):
             return False
         proc = (process_name or "").lower()
         # Kaynak uygulama belirlenemiyorsa parola yöneticisi korumasını
         # sessizce baypas etmek yerine Windows'ta fail-closed davran.
+        # Print Screen bölge seçimi kapanırken ön plan penceresi kısa süre boş
+        # kalır; metin taşımayan saf görseller bu yüzden kaybolmamalı.
         if not proc:
-            return sys.platform == "win32"
+            return sys.platform == "win32" and not image_only
         excluded = self._excluded_apps()
         return proc in excluded or any(proc.endswith(x) for x in excluded)
 
@@ -202,10 +257,36 @@ class ClipboardWatcher(QObject):
     def _on_clip_changed(self):
         if self._paused:
             return
+        if time.time() < self._ignore_until:
+            self._settle_timer.stop()
+            self._retry_timer.stop()
+            self._retry_attempt = 0
+            self._handled_seq = get_clipboard_sequence_number()
+            return
+        self._settle_timer.stop()
+        self._retry_timer.stop()
+        seq = get_clipboard_sequence_number()
+        try:
+            pending = self._capture_current() is _RETRY
+        except Exception as e:
+            print(f"[CLIPBOARD] Yakalama hatası: {e}")
+            pending = True
+        if pending and self._retry_attempt < len(_RETRY_DELAYS_MS):
+            self._retry_timer.start(_RETRY_DELAYS_MS[self._retry_attempt])
+            self._retry_attempt += 1
+            return
+        self._retry_attempt = 0
+        self._handled_seq = seq
 
-        md: QMimeData = self.clipboard.mimeData()
-        source_app = get_foreground_process_name()
-        if self._should_skip_source_app(source_app):
+    def _capture_current(self):
+        md: QMimeData | None = self.clipboard.mimeData()
+        if md is None or not md.formats():
+            # Pano başka bir süreç tarafından kilitli ya da henüz doldurulmadı.
+            return _RETRY
+
+        image_only = self._is_image_only(md)
+        source_app = get_foreground_process_name() or get_clipboard_owner_process_name()
+        if self._should_skip_source_app(source_app, image_only=image_only):
             self._remember_skipped_clipboard(md)
             print(f"[CLIPBOARD] Hariç tutulan/belirlenemeyen uygulama: {source_app or 'bilinmiyor'}")
             return
@@ -228,22 +309,27 @@ class ClipboardWatcher(QObject):
 
         # 1) Yalnızca gerçek görsel kopyası. Bazı Windows uygulamaları metinle
         # birlikte eski bir bitmap formatı da taşıyabilir; metni yutma.
-        if md.hasImage() and not md.hasHtml() and not md.hasText():
+        if image_only:
             img: QImage = self.clipboard.image()
-            if not img.isNull():
-                ba = QByteArray()
-                buf = QBuffer(ba)
-                buf.open(QIODevice.WriteOnly)
-                img.save(buf, "PNG")
-                img_bytes = bytes(ba)
-                fp = "I:" + fingerprint_bytes(img_bytes)
-                if self._should_skip_by_fingerprint(fp):
-                    return
-                row = self.storage.add_item(
-                    ClipItemType.IMAGE, None, img_bytes, None, created_at, source_app=source_app
-                )
-                if row is not None:
-                    self.item_added.emit(row)
+            if img is None or img.isNull():
+                # Gecikmeli render: görsel verisi henüz hazır değil.
+                return _RETRY
+            ba = QByteArray()
+            buf = QBuffer(ba)
+            buf.open(QIODevice.WriteOnly)
+            img.save(buf, "PNG")
+            img_bytes = bytes(ba)
+            if not img_bytes:
+                return _RETRY
+            self._last_poll_img_fp = fingerprint_bytes(img_bytes)
+            fp = "I:" + self._last_poll_img_fp
+            if self._should_skip_by_fingerprint(fp):
+                return
+            row = self.storage.add_item(
+                ClipItemType.IMAGE, None, img_bytes, None, created_at, source_app=source_app
+            )
+            if row is not None:
+                self.item_added.emit(row)
             return
 
         html = md.html() if md.hasHtml() else ""
@@ -346,6 +432,14 @@ class ClipboardWatcher(QObject):
     def _poll_clipboard(self):
         """dataChanged tetiklenmezse periyodik kontrol."""
         if self._paused:
+            return
+        if self._settle_timer.isActive() or self._retry_timer.isActive():
+            return
+        seq = get_clipboard_sequence_number()
+        if seq is not None:
+            if seq != self._handled_seq:
+                self._retry_attempt = 0
+                self._on_clip_changed()
             return
         try:
             md = self.clipboard.mimeData()

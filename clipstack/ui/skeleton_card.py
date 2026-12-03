@@ -60,7 +60,13 @@ class SkeletonCard(QWidget):
             f.setFixedWidth(w)
         elif stretch:
             f.setMinimumWidth(int(180 * width_ratio))
-        f.setStyleSheet(
-            f"background: #1e293b; border-radius: {radius}px; border: none;"
-        )
+        # Sabit lacivert (#1e293b) yerine temanın yazı renginin çok soluk hali
+        try:
+            from .card_common import theme_text_color
+
+            fg = theme_text_color()
+            color = f"rgba({fg.red()},{fg.green()},{fg.blue()},0.10)"
+        except Exception:
+            color = "rgba(127,127,127,0.16)"
+        f.setStyleSheet(f"background: {color}; border-radius: {radius}px; border: none;")
         return f

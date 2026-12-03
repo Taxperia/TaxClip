@@ -15,7 +15,14 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    # Uygulamanın kullanmadığı ağır paketler: derleme ortamında kuruluysa
+    # PyInstaller bunları da toplayıp paketi ~1 GB'a çıkarıyordu.
+    excludes=[
+        'torch', 'torchvision', 'torchaudio', 'scipy', 'onnxruntime', 'av',
+        'imageio', 'imageio_ffmpeg', 'sklearn', 'pandas', 'matplotlib',
+        'tensorflow', 'transformers', 'sympy', 'numba', 'llvmlite',
+        'IPython', 'jupyter', 'notebook', 'tkinter', 'pytest',
+    ],
     noarchive=False,
     optimize=0,
 )

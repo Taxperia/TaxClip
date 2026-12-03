@@ -57,7 +57,9 @@
   "settings.tab.general": "Genel",
   "settings.tab.appearance": "Görünüm",
   "settings.tab.behavior": "Davranış",
-  "settings.tab.tray": "Tepsi & Bildirim",
+  "settings.buttons.reset": "Varsayılana dön",
+  "settings.buttons.done": "Tamam",
+  "settings.tab.tray": "Sistem Tepsisi",
   "settings.tab.about": "Hakkında",
 
   "settings.general.language": "Uygulama dili",

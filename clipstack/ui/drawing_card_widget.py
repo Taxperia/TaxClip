@@ -5,7 +5,7 @@ import base64
 
 from PySide6.QtCore import Qt, Signal, QByteArray
 from PySide6.QtGui import QPixmap, QImage
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton, QMenu, QApplication
 
 from .card_common import CARD_W, CARD_H, LIST_H, format_card_date, make_type_badge, make_tool_button, apply_card_view_mode
 
@@ -41,7 +41,10 @@ class DrawingCardWidget(QWidget):
         top.addWidget(self.lbl_title, 1)
 
         self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
-        self.btn_more.clicked.connect(lambda: self.edit_requested.emit(self.drawing_id))
+        # Açılır menü (önceden kart tıklamasıyla aynı şekilde düzenleyiciyi açıyordu)
+        self.btn_more.clicked.connect(
+            lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
+        )
         top.addWidget(self.btn_more)
         layout.addLayout(top)
 
@@ -95,10 +98,28 @@ class DrawingCardWidget(QWidget):
             if pm.isNull():
                 self.preview.setText("Önizleme yok")
                 return
+            self._full_pixmap = pm
             thumb = pm.scaled(230, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation)
             self.preview.setPixmap(thumb)
         except Exception:
             self.preview.setText("Önizleme hatası")
+
+    def _copy_image(self):
+        pm = getattr(self, "_full_pixmap", None)
+        if pm is not None and not pm.isNull():
+            QApplication.clipboard().setPixmap(pm)
+
+    def _show_context_menu(self, global_pos):
+        menu = QMenu(self)
+        menu.addAction("Düzenle…", lambda: self.edit_requested.emit(self.drawing_id))
+        act_copy = menu.addAction("Görsel olarak kopyala", self._copy_image)
+        act_copy.setEnabled(getattr(self, "_full_pixmap", None) is not None)
+        menu.addSeparator()
+        menu.addAction("Sil", lambda: self.delete_requested.emit(self.drawing_id))
+        menu.exec(global_pos)
+
+    def contextMenuEvent(self, event):
+        self._show_context_menu(event.globalPos())
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

@@ -98,10 +98,14 @@ def _is_fullscreen_foreground_app(*, ignored_pid: int | None = None) -> bool:
 class HotkeyBridge(QObject):
     trigger = Signal()
     paste_last = Signal()
+    paste_cycle = Signal()
+    paste_picker = Signal()
     quick_note = Signal()
     screenshot = Signal()
     ocr = Signal()
     snip = Signal()
+    video_record = Signal()
+    instant_replay = Signal()
 
 
 class _SettingsConstructionGuard(QObject):
@@ -200,7 +204,10 @@ class TrayApp:
         except Exception:
             pass
         try:
-            theme_manager.apply(self.settings.get("theme", "default"))
+            theme_manager.apply(
+                self.settings.get("theme", "default"),
+                font_family=self.settings.get("ui_font_family", "") or "",
+            )
         except Exception:
             pass
 
@@ -309,10 +316,14 @@ class TrayApp:
         self._hotkey_bridge = HotkeyBridge()
         self._hotkey_bridge.trigger.connect(self.toggle_window)
         self._hotkey_bridge.paste_last.connect(self.paste_last_item)
+        self._hotkey_bridge.paste_cycle.connect(self._on_paste_cycle)
+        self._hotkey_bridge.paste_picker.connect(self._on_paste_picker)
         self._hotkey_bridge.quick_note.connect(self.quick_note_dialog)
         self._hotkey_bridge.screenshot.connect(self.capture_screenshot)
         self._hotkey_bridge.ocr.connect(self.on_ocr_hotkey)
         self._hotkey_bridge.snip.connect(self.open_snip_tool)
+        self._hotkey_bridge.video_record.connect(self._toggle_video_recording)
+        self._hotkey_bridge.instant_replay.connect(self._save_instant_replay)
 
         self._toggle_lock = False
         self._toggle_timer = QElapsedTimer()
@@ -327,6 +338,20 @@ class TrayApp:
         self.hotkey_screenshot = HotkeyManager()
         self.hotkey_ocr = HotkeyManager()
         self.hotkey_snip = HotkeyManager()
+        self.hotkey_video_record = HotkeyManager()
+        self.hotkey_instant_replay = HotkeyManager()
+        self.hotkey_paste_cycle = HotkeyManager()
+        self.hotkey_paste_picker = HotkeyManager()
+
+        from .ui.quick_paste_popup import QuickPasteController
+        self.quick_paste = QuickPasteController(
+            self.settings,
+            fetch_items=self._quick_paste_items,
+            paste_item=lambda item: self._paste_clip_item(item, notify=False),
+            is_masked=self._quick_paste_is_masked,
+            can_open=lambda: self._ensure_unlocked("Hızlı Yapıştır"),
+            parent=self.app,
+        )
 
         self._sound_player: SoundPlayer | None = None
         if is_sound_backend_available():
@@ -520,6 +545,59 @@ class TrayApp:
         self._rebind_screenshot_hotkey(initial)
         self._rebind_ocr_hotkey(initial)
         self._rebind_snip_hotkey(initial)
+        self._rebind_simple_hotkey(
+            self.hotkey_video_record, "hotkey_video_record",
+            lambda: self._hotkey_bridge.video_record.emit(),
+        )
+        self._rebind_simple_hotkey(
+            self.hotkey_instant_replay, "hotkey_instant_replay",
+            lambda: self._hotkey_bridge.instant_replay.emit(),
+        )
+        self._rebind_simple_hotkey(
+            self.hotkey_paste_cycle, "hotkey_paste_cycle",
+            lambda: self._hotkey_bridge.paste_cycle.emit(),
+        )
+        self._rebind_simple_hotkey(
+            self.hotkey_paste_picker, "hotkey_paste_picker",
+            lambda: self._hotkey_bridge.paste_picker.emit(),
+        )
+
+    def _rebind_simple_hotkey(self, manager: HotkeyManager, setting_key: str, callback):
+        try:
+            manager.unregister()
+        except Exception:
+            pass
+        desired = (self.settings.get(setting_key, "") or "").strip()
+        if not desired:
+            return
+        try:
+            if not manager.register(desired, callback):
+                print(f"[HOTKEY] {setting_key} kaydedilemedi: {desired}")
+        except Exception as exc:
+            print(f"[HOTKEY] {setting_key} hatası: {exc}")
+
+    def _video_widget(self):
+        return getattr(self.window, "video_control_widget", None)
+
+    def _toggle_video_recording(self):
+        widget = self._video_widget()
+        if widget is not None:
+            widget.toggle_recording()
+
+    def _save_instant_replay(self):
+        widget = self._video_widget()
+        if widget is None:
+            return
+        if not getattr(widget.video_recorder, "instant_replay_active", False):
+            notify_tray(
+                self.tray,
+                "Instant Replay kapalı",
+                "Video Kayıt sekmesinden Instant Replay'i açın; sonra kısayolla son kısmı kaydedebilirsiniz.",
+            )
+            return
+        path = widget.save_instant_replay()
+        if path:
+            notify_tray(self.tray, "Instant Replay kaydedildi", f"📁 {path}")
 
     def _rebind_hotkey(self, initial: bool = False):
         try:
@@ -678,15 +756,28 @@ class TrayApp:
                 self._tr("hotkey.snip.updated.body", "{hotkey} atandı.", hotkey=desired),
             )
 
+    def _apply_theme_when_idle(self):
+        """Temayı uygula; ayarlar penceresi hâlâ varsa onun silinmesini bekle.
+
+        app.setStyleSheet her widget'ı yeniden stillendirir. Ayarlar penceresi
+        (~700 widget) yaşarken bu 1-3 sn donmaya yol açıyordu.
+        """
+        if self._settings_dialog is not None or self._retired_settings_dialogs:
+            return
+        try:
+            theme_manager.apply(
+                self.settings.get("theme", "default"),
+                font_family=self.settings.get("ui_font_family", "") or "",
+            )
+        except Exception:
+            pass
+
     def _apply_runtime_settings(self):
         try:
             i18n.load_language(self.settings.get("language", "tr"))
         except Exception:
             pass
-        try:
-            theme_manager.apply(self.settings.get("theme", "default"))
-        except Exception:
-            pass
+        self._apply_theme_when_idle()
         self._apply_stay_on_top()
         try:
             tray_icon = self._resolve_tray_icon()
@@ -955,89 +1046,104 @@ class TrayApp:
             return
         try:
             last = self.storage.get_last_item()
-            if not last:
-                return
+        except Exception:
+            last = None
+        if last:
+            self._paste_clip_item(dict(last), notify=True)
 
+    # ---- Hızlı yapıştırma (son N içerik) ----
+    def _on_paste_cycle(self):
+        try:
+            self.quick_paste.on_cycle_hotkey()
+        except Exception:
+            traceback.print_exc()
+
+    def _on_paste_picker(self):
+        try:
+            self.quick_paste.on_picker_hotkey()
+        except Exception:
+            traceback.print_exc()
+
+    def _quick_paste_items(self, limit: int) -> list:
+        from .storage import ClipItemType
+        allowed = {int(ClipItemType.TEXT), int(ClipItemType.HTML), int(ClipItemType.IMAGE), int(ClipItemType.FILE)}
+        try:
+            rows = self.storage.list_items(limit=max(1, int(limit)), sort="newest")
+        except Exception:
+            traceback.print_exc()
+            return []
+        return [dict(r) for r in rows if int(dict(r).get("item_type", -1)) in allowed]
+
+    def _quick_paste_is_masked(self, item: dict) -> bool:
+        if item.get("is_sensitive"):
+            return True
+        try:
+            from .sensitive_detector import requires_sensitive_access
+            probe = item.get("text_content") or item.get("html_content") or item.get("ocr_text") or ""
+            return bool(probe) and requires_sensitive_access(self.settings, str(probe))
+        except Exception:
+            return False
+
+    def _paste_clip_item(self, item: dict, notify: bool = False) -> bool:
+        """Bir geçmiş öğesini panoya koyup aktif pencereye Ctrl+V gönder."""
+        try:
             from .storage import ClipItemType
-            from .utils import copy_to_clipboard_safely
 
-            item_type = ClipItemType(last["item_type"])
+            item_type = ClipItemType(int(item["item_type"]))
 
             if item_type == ClipItemType.TEXT:
-                payload = last["text_content"]
+                payload = item.get("text_content")
                 probe_text = payload or ""
             elif item_type == ClipItemType.HTML:
-                payload = last["html_content"]
+                payload = item.get("html_content")
                 probe_text = payload or ""
             elif item_type == ClipItemType.IMAGE:
-                payload = last["image_blob"]
-                probe_text = last.get("ocr_text") or ""
+                payload = item.get("image_blob")
+                probe_text = item.get("ocr_text") or ""
             elif item_type == ClipItemType.FILE:
-                payload = last["text_content"]
+                payload = item.get("text_content")
                 probe_text = ""
             else:
-                return
+                return False
 
-            if probe_text and not ensure_sensitive_access(self.settings, probe_text, self.window):
+            force = bool(item.get("is_sensitive"))
+            if (probe_text or force) and not ensure_sensitive_access(
+                self.settings, probe_text, self.window, force=force
+            ):
                 if self.settings.get("show_toast", True):
                     notify_tray(
                         self.tray,
                         "Erişim Engellendi",
-                        "Son öğe hassas veri içeriyor. Yapıştırma için doğrulama gerekli."
+                        "Bu öğe hassas veri içeriyor. Yapıştırma için doğrulama gerekli."
                     )
-                return
+                return False
 
-            copy_to_clipboard_safely(None, item_type, payload)
-
-            # Simulate Ctrl+V to actually paste into the active window
+            if not copy_to_clipboard_safely(None, item_type, payload):
+                return False
             try:
-                import ctypes
-                from ctypes import wintypes
-                
-                INPUT_KEYBOARD = 1
-                KEYEVENTF_KEYUP = 0x0002
-                VK_CONTROL = 0x11
-                VK_V = 0x56
-                
-                class KEYBDINPUT(ctypes.Structure):
-                    _fields_ = [
-                        ("wVk", wintypes.WORD),
-                        ("wScan", wintypes.WORD),
-                        ("dwFlags", wintypes.DWORD),
-                        ("time", wintypes.DWORD),
-                        ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
-                    ]
-                
-                class INPUT(ctypes.Structure):
-                    class _INPUT(ctypes.Union):
-                        _fields_ = [("ki", KEYBDINPUT)]
-                    _fields_ = [("type", wintypes.DWORD), ("_input", _INPUT)]
-                
-                def _send_key(vk, flags=0):
-                    x = INPUT(type=INPUT_KEYBOARD)
-                    x._input.ki = KEYBDINPUT(
-                        wVk=vk, wScan=0, dwFlags=flags, time=0,
-                        dwExtraInfo=ctypes.pointer(ctypes.c_ulong(0))
-                    )
-                    ctypes.windll.user32.SendInput(1, ctypes.pointer(x), ctypes.sizeof(x))
-                
-                import time as _time
-                _time.sleep(0.05)
-                _send_key(VK_CONTROL)
-                _send_key(VK_V)
-                _send_key(VK_V, KEYEVENTF_KEYUP)
-                _send_key(VK_CONTROL, KEYEVENTF_KEYUP)
-            except Exception as paste_err:
-                print(f"[PASTE] Ctrl+V simulation failed: {paste_err}")
+                plain = payload if item_type in (ClipItemType.TEXT, ClipItemType.FILE) else None
+                self.clipboard_watcher.ignore_own_change(plain if isinstance(plain, str) else None)
+            except Exception:
+                pass
+            try:
+                if item.get("id") is not None:
+                    self.storage.record_item_use(int(item["id"]))
+            except Exception:
+                pass
 
-            if self.settings.get("show_toast", True):
+            # Aktif pencereye gerçekten yapıştır
+            QTimer.singleShot(60, self._do_ctrl_v)
+
+            if notify and self.settings.get("show_toast", True):
                 notify_tray(
                     self.tray,
                     self._tr("paste.last.title", "Pasted"),
                     self._tr("paste.last.body", "Last item pasted to clipboard."),
                 )
+            return True
         except Exception:
-            pass
+            traceback.print_exc()
+            return False
 
     def quick_note_dialog(self):
         try:
@@ -1149,6 +1255,8 @@ class TrayApp:
                 dlg.destroyed.connect(
                     lambda _obj=None, dialog=dlg: self._retired_settings_dialogs.discard(dialog)
                 )
+                # Bekleyen tema değişikliği, ayarlar penceresi silinince uygulanır
+                dlg.destroyed.connect(lambda _obj=None: QTimer.singleShot(0, self._apply_theme_when_idle))
                 dlg.request_dispose_when_idle()
 
     def toggle_pause(self, checked: bool):
@@ -1296,39 +1404,64 @@ class TrayApp:
         QTimer.singleShot(120, self._do_ctrl_v)
 
     def _do_ctrl_v(self):
+        """Aktif pencereye Ctrl+V gönder.
+
+        Not: INPUT yapısı MOUSEINPUT'u da içermeli; aksi halde 64-bit'te
+        sizeof(INPUT) yanlış olur ve SendInput hiçbir şey göndermez.
+        """
+        if not sys.platform.startswith("win"):
+            return
         try:
             import ctypes
             from ctypes import wintypes
 
             INPUT_KEYBOARD = 1
             KEYEVENTF_KEYUP = 0x0002
-            VK_CONTROL = 0x11
-            VK_V = 0x56
+            VK_SHIFT, VK_CONTROL, VK_MENU = 0x10, 0x11, 0x12
+            VK_LWIN, VK_RWIN, VK_V, VK_MASK = 0x5B, 0x5C, 0x56, 0xE8
+            ULONG_PTR = ctypes.c_size_t
+
+            class MOUSEINPUT(ctypes.Structure):
+                _fields_ = [
+                    ("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                    ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR),
+                ]
 
             class KEYBDINPUT(ctypes.Structure):
                 _fields_ = [
-                    ("wVk", wintypes.WORD),
-                    ("wScan", wintypes.WORD),
-                    ("dwFlags", wintypes.DWORD),
-                    ("time", wintypes.DWORD),
-                    ("dwExtraInfo", ctypes.POINTER(ctypes.c_ulong)),
+                    ("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                    ("time", wintypes.DWORD), ("dwExtraInfo", ULONG_PTR),
                 ]
 
+            class HARDWAREINPUT(ctypes.Structure):
+                _fields_ = [("uMsg", wintypes.DWORD), ("wParamL", wintypes.WORD), ("wParamH", wintypes.WORD)]
+
+            class _U(ctypes.Union):
+                _fields_ = [("mi", MOUSEINPUT), ("ki", KEYBDINPUT), ("hi", HARDWAREINPUT)]
+
             class INPUT(ctypes.Structure):
-                class _I(ctypes.Union):
-                    _fields_ = [("ki", KEYBDINPUT)]
-                _anonymous_ = ("i",)
-                _fields_ = [("type", wintypes.DWORD), ("i", _I)]
+                _anonymous_ = ("u",)
+                _fields_ = [("type", wintypes.DWORD), ("u", _U)]
 
-            def send_key(vk, flags=0):
+            user32 = ctypes.windll.user32
+
+            def key(vk, up=False):
                 x = INPUT(type=INPUT_KEYBOARD)
-                x.ki = KEYBDINPUT(vk, 0, flags, 0, None)
-                ctypes.windll.user32.SendInput(1, ctypes.byref(x), ctypes.sizeof(x))
+                x.ki = KEYBDINPUT(vk, 0, KEYEVENTF_KEYUP if up else 0, 0, 0)
+                return x
 
-            send_key(VK_CONTROL)
-            send_key(VK_V)
-            send_key(VK_V, KEYEVENTF_KEYUP)
-            send_key(VK_CONTROL, KEYEVENTF_KEYUP)
+            seq = []
+            # Kısayoldan kalan basılı değiştiricileri bırak (aksi halde Ctrl+Shift+V vb. gider)
+            if user32.GetAsyncKeyState(VK_MENU) & 0x8000:
+                seq += [key(VK_MASK), key(VK_MASK, True), key(VK_MENU, True)]
+            for vk in (VK_SHIFT, VK_LWIN, VK_RWIN):
+                if user32.GetAsyncKeyState(vk) & 0x8000:
+                    seq.append(key(vk, True))
+            seq += [key(VK_CONTROL), key(VK_V), key(VK_V, True), key(VK_CONTROL, True)]
+            arr = (INPUT * len(seq))(*seq)
+            sent = user32.SendInput(len(seq), arr, ctypes.sizeof(INPUT))
+            if sent != len(seq):
+                print(f"[PASTE] SendInput {sent}/{len(seq)} (hata {ctypes.GetLastError()})")
         except Exception as e:
             print(f"[PASTE] {e}")
 
@@ -1429,6 +1562,24 @@ class TrayApp:
         except Exception:
             pass
         try:
+            self.quick_paste.shutdown()
+        except Exception:
+            pass
+        for manager in (
+            self.hotkey_snip, self.hotkey_video_record, self.hotkey_instant_replay,
+            self.hotkey_paste_cycle, self.hotkey_paste_picker,
+        ):
+            try:
+                manager.unregister()
+            except Exception:
+                pass
+        try:
+            widget = self._video_widget()
+            if widget is not None:
+                widget.shutdown()
+        except Exception:
+            pass
+        try:
             self.tray.hide()
         except Exception:
             pass
@@ -1466,7 +1617,13 @@ class TrayApp:
                 if self.settings.get("reminder_show_popup", True):
                     dlg = ReminderNotificationDialog(reminder, self.settings)
                     dlg.snooze_requested.connect(self._on_reminder_snooze)
-                    dlg.exec()
+                    # Modal değil: birden çok hatırlatma sıralanabilsin, uygulama kilitlenmesin
+                    popups = getattr(self, "_reminder_popups", None)
+                    if popups is None:
+                        popups = self._reminder_popups = []
+                    popups.append(dlg)
+                    dlg.finished.connect(lambda _r, d=dlg: popups.remove(d) if d in popups else None)
+                    dlg.show()
                 return
 
             # Bilinmeyen tipler için her ikisini de dene

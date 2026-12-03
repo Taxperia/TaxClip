@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton, QMenu
 
 from .card_common import (
     CARD_W, CARD_H, LIST_H, format_card_date, make_type_badge, make_tool_button, highlight_code,
@@ -55,7 +55,10 @@ class SnippetCardWidget(QWidget):
         top.addWidget(self.btn_fav)
 
         self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
-        self.btn_more.clicked.connect(lambda: self.on_edit_requested.emit(self.snippet_id))
+        # Açılır menü (önceden kart tıklamasıyla aynı şekilde düzenleyiciyi açıyordu)
+        self.btn_more.clicked.connect(
+            lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
+        )
         top.addWidget(self.btn_more)
         layout.addLayout(top)
 
@@ -117,6 +120,19 @@ class SnippetCardWidget(QWidget):
             self.on_copy_requested.emit(self.snippet.get("title") or "")
         else:
             self.on_copy_requested.emit(self.snippet.get("code") or "")
+
+    def _show_context_menu(self, global_pos):
+        menu = QMenu(self)
+        menu.addAction("Kopyala", self._copy)
+        menu.addAction("Düzenle…", lambda: self.on_edit_requested.emit(self.snippet_id))
+        fav = self.btn_fav.isChecked()
+        menu.addAction("Favorilerden çıkar" if fav else "Favorilere ekle", lambda: self.btn_fav.click())
+        menu.addSeparator()
+        menu.addAction("Sil", lambda: self.on_delete_requested.emit(self.snippet_id))
+        menu.exec(global_pos)
+
+    def contextMenuEvent(self, event):
+        self._show_context_menu(event.globalPos())
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:

@@ -147,8 +147,10 @@ class ItemWidget(QWidget):
             pm = QPixmap()
             if blob is not None:
                 pm.loadFromData(QByteArray(blob))
-                thumb = pm.scaled(self.CARD_W - 24, self.CARD_H - 78, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-                self.preview.setPixmap(thumb)
+                self._grid_thumb = pm.scaled(self.CARD_W - 24, self.CARD_H - 78, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                # Liste satırında görselin şerit gibi kesilmemesi için küçük tam önizleme
+                self._list_thumb = pm.scaled(64, 20, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                self.preview.setPixmap(self._grid_thumb)
             else:
                 self.preview.setTextFormat(Qt.PlainText)
                 self.preview.setText(self._tr("item.unsupported", "(Unsupported)"))
@@ -202,6 +204,9 @@ class ItemWidget(QWidget):
 
     def set_view_mode(self, mode: str):
         apply_card_view_mode(self, mode, getattr(self, "preview", None))
+        thumb = getattr(self, "_list_thumb" if self._view_mode == "list" else "_grid_thumb", None)
+        if thumb is not None and not self._requires_sensitive_access:
+            self.preview.setPixmap(thumb)
         self.updateGeometry()
 
     def showEvent(self, event):

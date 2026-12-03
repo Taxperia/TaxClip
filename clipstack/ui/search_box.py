@@ -37,7 +37,6 @@ class SearchBox(QFrame):
         self.edit.setStyleSheet(
             "QLineEdit#SearchBoxEdit {"
             "  background: transparent; border: none; padding: 2px 0;"
-            "  color: #e6edf3;"
             "}"
         )
         self.edit.textChanged.connect(self.textChanged.emit)

@@ -14,7 +14,8 @@ QScrollArea { border: none; }
     border: none;
 }
 
-QLineEdit, QComboBox, QSpinBox {
+QLineEdit, QComboBox, QSpinBox,
+#ReminderDateButton, #ReminderTimeEdit, #ReminderDescriptionEdit {
   background: rgba(255, 255, 255, 0.15); 
   color: #ffffff; 
   border: 2px solid rgba(255, 140, 100, 0.4); 
@@ -25,7 +26,8 @@ QLineEdit, QComboBox, QSpinBox {
 QComboBox {
   padding: 6px 30px 6px 10px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { 
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
+#ReminderTimeEdit:focus, #ReminderDescriptionEdit:focus { 
     border: 2px solid #ff8c64; 
     background: rgba(255, 255, 255, 0.2);
 }
@@ -172,79 +174,6 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { 
     background: transparent; 
-}
-
-/* === HATIRLATMA KARTI - SUNSET WARM === */
-#ReminderCard {
-    background: #4a2d58;
-    border: 1px solid rgba(255, 140, 100, 0.42);
-    border-radius: 16px;
-    min-height: 72px;
-}
-
-#ReminderCard:hover {
-    background: #553463;
-    border: 1px solid rgba(255, 140, 100, 0.56);
-}
-
-#ReminderTitle {
-    font-size: 11pt;
-    font-weight: 600;
-    color: #ffe8f4;
-    background: transparent;
-}
-
-#ReminderDescription {
-    font-size: 9pt;
-    color: #f8dfe9;
-    background: transparent;
-}
-
-#ReminderTime {
-    font-size: 9pt;
-    color: #ffd19a;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderRepeat {
-    font-size: 8.5pt;
-    color: #ffb877;
-    font-weight: 500;
-    background: transparent;
-}
-
-#ReminderEditBtn,
-#ReminderDeleteBtn {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 8px;
-    font-size: 11pt;
-}
-
-#ReminderEditBtn {
-    background: rgba(255, 165, 105, 0.28);
-    border: 1px solid rgba(255, 165, 105, 0.46);
-    color: #ffe2c9;
-}
-
-#ReminderEditBtn:hover {
-    background: rgba(255, 165, 105, 0.36);
-    border: 1px solid rgba(255, 165, 105, 0.6);
-    color: #fff1dd;
-}
-
-#ReminderDeleteBtn {
-    background: rgba(230, 92, 92, 0.26);
-    border: 1px solid rgba(230, 92, 92, 0.45);
-    color: #ffd3d3;
-}
-
-#ReminderDeleteBtn:hover {
-    background: rgba(230, 92, 92, 0.34);
-    border: 1px solid rgba(230, 92, 92, 0.6);
-    color: #ffe3e3;
 }
 
 /* Tooltip */

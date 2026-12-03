@@ -11,7 +11,8 @@ QScrollArea { border: none; }
     border: none;
 }
 
-QLineEdit, QComboBox, QSpinBox {
+QLineEdit, QComboBox, QSpinBox,
+#ReminderDateButton, #ReminderTimeEdit, #ReminderDescriptionEdit {
   background: #001a00; 
   color: #00ff41; 
   border: 1px solid #00ff41; 
@@ -22,7 +23,8 @@ QLineEdit, QComboBox, QSpinBox {
 QComboBox {
   padding: 6px 30px 6px 10px;
 }
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { 
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
+#ReminderTimeEdit:focus, #ReminderDescriptionEdit:focus { 
     border: 2px solid #00ff41; 
     background: #002600;
 }
@@ -156,84 +158,6 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
 }
 QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal { 
     background: transparent; 
-}
-
-/* === HATIRLATMA KARTI - MATRIX TERMINAL === */
-#ReminderCard {
-    background: #001a00;
-    border: 1px solid rgba(0, 255, 65, 0.45);
-    border-radius: 12px;
-    min-height: 72px;
-}
-
-#ReminderCard:hover {
-    background: #002400;
-    border: 1px solid rgba(0, 255, 65, 0.62);
-}
-
-#ReminderTitle {
-    font-size: 11pt;
-    font-weight: 600;
-    color: #00ff41;
-    font-family: "Courier New", monospace;
-    background: transparent;
-}
-
-#ReminderDescription {
-    font-size: 9pt;
-    color: #00cc33;
-    font-family: "Courier New", monospace;
-    background: transparent;
-}
-
-#ReminderTime {
-    font-size: 9pt;
-    color: #3aff6b;
-    font-weight: 500;
-    font-family: "Courier New", monospace;
-    background: transparent;
-}
-
-#ReminderRepeat {
-    font-size: 8.5pt;
-    color: #00ff41;
-    font-weight: 500;
-    font-family: "Courier New", monospace;
-    background: transparent;
-}
-
-#ReminderEditBtn,
-#ReminderDeleteBtn {
-    min-width: 32px;
-    min-height: 32px;
-    padding: 0;
-    border-radius: 8px;
-    font-size: 11pt;
-    font-family: "Courier New", monospace;
-}
-
-#ReminderEditBtn {
-    background: rgba(0, 255, 65, 0.18);
-    border: 1px solid rgba(0, 255, 65, 0.45);
-    color: #00ff41;
-}
-
-#ReminderEditBtn:hover {
-    background: rgba(0, 255, 65, 0.26);
-    border: 1px solid rgba(0, 255, 65, 0.62);
-    color: #a6ffb5;
-}
-
-#ReminderDeleteBtn {
-    background: rgba(255, 51, 51, 0.18);
-    border: 1px solid rgba(255, 51, 51, 0.4);
-    color: #ff6b6b;
-}
-
-#ReminderDeleteBtn:hover {
-    background: rgba(255, 51, 51, 0.26);
-    border: 1px solid rgba(255, 51, 51, 0.56);
-    color: #ff9b9b;
 }
 
 /* Tooltip */

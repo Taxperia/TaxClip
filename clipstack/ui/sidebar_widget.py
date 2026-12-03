@@ -110,7 +110,10 @@ class AppSidebar(QWidget):
             p = resource_path("assets/icons/logo.png")
             if p and p.exists():
                 from PySide6.QtGui import QPixmap
-                pm = QPixmap(str(p)).scaled(28, 28, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                # Yüksek DPI ekranlarda bulanık olmasın: fiziksel piksel boyutunda ölçekle
+                ratio = max(1.0, self.devicePixelRatioF())
+                pm = QPixmap(str(p)).scaled(int(28 * ratio), int(28 * ratio), Qt.KeepAspectRatio, Qt.SmoothTransformation)
+                pm.setDevicePixelRatio(ratio)
                 self.logo.setPixmap(pm)
             else:
                 self.logo.setPixmap(svg_icon("assets/icons/clipboard.svg").pixmap(QSize(24, 24)))
@@ -137,6 +140,8 @@ class AppSidebar(QWidget):
         self.btn_collapse.clicked.connect(self.toggle_collapse)
         header.addWidget(self.btn_collapse)
         root.addLayout(header)
+        # Logo/TaxClip satırı ile menü öğeleri dip dibe durmasın
+        root.addSpacing(10)
 
         # Nav scroll
         scroll = QScrollArea()
@@ -194,6 +199,14 @@ class AppSidebar(QWidget):
         root.addWidget(self.version_lbl)
 
         self._buttons["all"].setChecked(True)
+
+        # Alt widget'lar, sol menüye bağlanmadan önce (sizeHint sırasında) ilk kez
+        # stillendirilebiliyor; o anda "#AppSidebar ..." kuralları eşleşmediği için
+        # ör. sayı rozetleri zeminsiz kalıyordu. Ağaç tamamlanınca bir kez yenile.
+        for child in self.findChildren(QWidget):
+            if child.testAttribute(Qt.WA_WState_Polished):
+                child.style().unpolish(child)
+                child.style().polish(child)
 
     def _on_nav(self, key: str):
         self.set_current(key)

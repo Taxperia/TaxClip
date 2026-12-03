@@ -8,9 +8,8 @@ from pathlib import Path
 from typing import Optional
 
 
-def get_foreground_process_name() -> Optional[str]:
-    """Aktif pencerenin exe adını döndür (örn. chrome.exe)."""
-    if sys.platform != "win32":
+def _process_name_for_hwnd(hwnd) -> Optional[str]:
+    if sys.platform != "win32" or not hwnd:
         return None
     try:
         import ctypes
@@ -19,12 +18,8 @@ def get_foreground_process_name() -> Optional[str]:
         user32 = ctypes.windll.user32
         kernel32 = ctypes.windll.kernel32
 
-        hwnd = user32.GetForegroundWindow()
-        if not hwnd:
-            return None
-
         pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        user32.GetWindowThreadProcessId(wintypes.HWND(hwnd), ctypes.byref(pid))
         if not pid.value:
             return None
 
@@ -44,3 +39,40 @@ def get_foreground_process_name() -> Optional[str]:
     except Exception:
         return None
     return None
+
+
+def get_foreground_process_name() -> Optional[str]:
+    """Aktif pencerenin exe adını döndür (örn. chrome.exe)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        return _process_name_for_hwnd(ctypes.windll.user32.GetForegroundWindow())
+    except Exception:
+        return None
+
+
+def get_clipboard_owner_process_name() -> Optional[str]:
+    """Panoya son yazan pencerenin exe adını döndür (sahip yoksa None)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        return _process_name_for_hwnd(ctypes.windll.user32.GetClipboardOwner())
+    except Exception:
+        return None
+
+
+def get_clipboard_sequence_number() -> Optional[int]:
+    """Windows pano sıra numarası; her pano değişiminde artar."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        value = int(ctypes.windll.user32.GetClipboardSequenceNumber())
+        return value or None
+    except Exception:
+        return None
