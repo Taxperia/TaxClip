@@ -18,6 +18,32 @@ _PROTECTED_KEYS = frozenset({"share_api_key"})
 _SETTINGS_SECRET_ENTROPY = b"taxclip-settings-v1"
 
 
+def initial_language() -> str:
+    """Ayar dosyası yokken (ilk açılış) kullanılacak arayüz dili.
+
+    Önce kurulum sihirbazında seçilen dile (HKCU, Software/TaxClip anahtarındaki
+    InstallLanguage değeri), yoksa Windows arayüz diline bakar: Türkçe ise "tr",
+    diğer her durumda "en".
+    """
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\TaxClip") as key:
+            value, _ = winreg.QueryValueEx(key, "InstallLanguage")
+        value = str(value).strip().lower()
+        if value in ("tr", "turkish"):
+            return "tr"
+        if value in ("en", "english"):
+            return "en"
+    except Exception:
+        pass
+    try:
+        import ctypes
+        lang_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        return "tr" if (lang_id & 0x3FF) == 0x1F else "en"  # LANG_TURKISH
+    except Exception:
+        return "tr"
+
+
 class Settings:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -87,10 +113,14 @@ class Settings:
 
     def load(self):
         migrated_protected = {}
+        if not self.path.exists():
+            self._data["language"] = initial_language()
         if self.path.exists():
             try:
                 loaded = json.loads(self.path.read_text("utf-8"))
                 if isinstance(loaded, dict):
+                    if "language" not in loaded:
+                        loaded["language"] = initial_language()
                     # Diskte kalmış hassas anahtarları temizle
                     dirty = False
                     for key in list(loaded.keys()):

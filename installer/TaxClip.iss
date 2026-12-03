@@ -70,5 +70,8 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM {#AppExe} /F"; Flags: runhidden;
 Type: files; Name: "{userstartup}\TaxClip.lnk"
 
 [Registry]
+; Sihirbazda seçilen dil: uygulama ilk açılışta arayüzü bu dilde başlatır
+; (değerler: turkish / english; daha önce seçilmiş dil ayarını değiştirmez)
+Root: HKCU; Subkey: "Software\TaxClip"; ValueType: string; ValueName: "InstallLanguage"; ValueData: "{language}"; Flags: uninsdeletekeyifempty uninsdeletevalue
 ; Kaldırırken otomatik başlatma kaydını temizle (uygulama bu değeri kendisi oluşturur)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "TaxClip"; Flags: uninsdeletevalue dontcreatekey

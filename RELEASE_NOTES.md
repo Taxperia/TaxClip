@@ -12,6 +12,7 @@ Quick paste, a redesigned window chrome, a new theme system with 21 themes, a un
 - **Redesigned reminder pop-up:** rounded card with an X and snooze chips. Choose where it appears (7 screen positions or a custom position you drag it to) and its entrance animation (slide, fade, pop, bounce or none), with a Preview button in Settings. Multiple reminders stack instead of overlapping and no longer block the app.
 - **New logo** for the app window, taskbar, Start menu, startup shortcut, sidebar, About page and the executable.
 - **Windows installer:** a setup wizard (Turkish/English) with Start menu and optional desktop shortcuts and a clean uninstaller.
+- **English by default for non-Turkish users:** on first launch the app starts in the language chosen in the installer. The portable version follows the Windows display language (Turkish → Turkish, anything else → English). An existing language setting is never changed, and it can still be switched in Settings.
 
 ## Themes and appearance
 
@@ -55,7 +56,7 @@ Quick paste, a redesigned window chrome, a new theme system with 21 themes, a un
 
 ## Install
 
-- **Installer:** download `TaxClip-v1.2.5-setup-x64.exe` and run it. It installs for the current user without administrator rights (all-users install is offered in the wizard). Your clipboard history in `%APPDATA%\TaxClip` is kept on update and uninstall.
+- **Installer:** download `TaxClip-v1.2.5-setup-x64.exe` and run it. Pick English or Turkish on the first screen; the app opens in the same language. It installs for the current user without administrator rights (all-users install is offered in the wizard). Your clipboard history in `%APPDATA%\TaxClip` is kept on update and uninstall.
 - **Portable:** download `TaxClip-v1.2.5-windows-x64.zip`, extract it, and run `TaxClip.exe`.
 - SHA-256 checksums are attached for both files.
 
