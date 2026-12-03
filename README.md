@@ -1,78 +1,197 @@
+<div align="center">
+
+<img src="assets/icons/logo_256.png" alt="TaxClip logo" width="128" height="128">
+
 # TaxClip
 
-**A modern clipboard manager for Windows** — capture text, images, files, and more, with smart cards, privacy controls, encryption, and a system-tray workflow.
+**A modern clipboard manager for Windows.**
+Every copy saved, searchable and one shortcut away — plus notes, reminders, snippets, lists and drawings.
 
-Built with Python 3.10+ and PySide6. Developed by [Miyotu](https://miyotu.com).
+[![Latest release](https://img.shields.io/github/v/release/Taxperia/TaxClip?style=flat-square&color=22c55e&label=release)](https://github.com/Taxperia/TaxClip/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Taxperia/TaxClip/total?style=flat-square&color=0ea5e9)](https://github.com/Taxperia/TaxClip/releases)
+[![Windows 10/11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white)](#requirements)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)](#run-from-source)
+[![PySide6](https://img.shields.io/badge/Qt-PySide6-41CD52?style=flat-square&logo=qt&logoColor=white)](https://doc.qt.io/qtforpython-6/)
+
+[**Download**](https://github.com/Taxperia/TaxClip/releases/latest) ·
+[Features](#features) ·
+[Screenshots](#screenshots) ·
+[Shortcuts](#keyboard-shortcuts) ·
+[Security](SECURITY.md)
+
+<br>
+
+<img src="docs/images/demo.gif" alt="TaxClip demo" width="880">
+
+<sub>▶ <a href="docs/media/taxclip-demo.mp4">Watch the demo in HD (MP4, 40 s)</a></sub>
+
+</div>
 
 ---
 
 ## Features
 
-- **Clipboard history** — automatically saves text, HTML, and images to a local SQLite database
-- **File & folder clips** — captures Explorer copy paths (CF_HDROP); open, reveal in folder, or copy the path
-- **Smart cards** — detects URLs, JSON, hex colors, emails, phone numbers, code, Markdown, Base64, and file paths with context actions
-- **Compact panel** — Win+V-style keyboard-first panel positioned above the taskbar
-- **Secret mode** — pause capture for 5/15/30 minutes (or until restart), exclude apps, auto-clear sensitive clipboard content
-- **Pins, tags & collections** — organize clips; save items as snippets
-- **Snippets, todos, drawings & reminders** — productivity tools beyond plain clipboard history
-- **OCR & screen tools** — extract text from images; snipping / capture helpers
-- **Security** — optional encryption, sensitive-data masking, Windows Hello / TOTP gates, DPAPI-protected secrets, update SHA-256 verification
-- **Sync** — optional Google Drive sync
-- **Themes & tray** — system tray app, launch at Windows startup, multiple themes
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## Requirements
+### 📋 Clipboard history
+Text, HTML, images and copied files are saved to a local database the moment you copy them. Smart cards recognise links, colors, JSON, code, e-mail addresses, phone numbers, Markdown and Base64 and offer matching actions.
 
-- Windows 10 or later
-- Python 3.10+
+</td>
+<td width="50%" valign="top">
 
-## Install & run
+### ⚡ Quick paste
+Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd> and tap <kbd>V</kbd> to step back through recent copies — release to paste. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> opens a picker next to the text cursor with arrow keys, mouse, <kbd>1</kbd>–<kbd>9</kbd> and type-to-search.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🗂️ More than a clipboard
+Notes, reminders with snooze and repeat, code snippets with syntax highlighting, to-do lists, drawings and screen recording — all in the same window.
+
+</td>
+<td valign="top">
+
+### 🔍 Find anything
+Fuzzy search, filters by type, tag and source app, favorites, grid and list views, and OCR to pull text out of images and screen regions.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🎨 21 themes, any font
+Dark, light and colorful themes chosen from live previews, a custom title bar with an always-on-top pin, and any installed font for the whole interface.
+
+</td>
+<td valign="top">
+
+### 🔒 Private by default
+Optional AES-256-GCM encryption, sensitive-data masking, ignored apps (password managers by default), auto-clear, secret mode, Windows Hello and TOTP lock.
+
+</td>
+</tr>
+</table>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/hero.png" alt="TaxClip main window" width="900">
+</p>
+
+<details open>
+<summary><b>Quick paste — cycle and picker</b></summary>
+<br>
+<p align="center"><img src="docs/images/quick-paste.png" alt="Quick paste cycle and picker" width="900"></p>
+</details>
+
+<details open>
+<summary><b>Notes, reminders, snippets and lists</b></summary>
+<br>
+<p align="center"><img src="docs/images/sections.png" alt="Notes, reminders, snippets and lists" width="900"></p>
+</details>
+
+<details>
+<summary><b>Themes</b></summary>
+<br>
+<p align="center"><img src="docs/images/themes.png" alt="TaxClip themes" width="900"></p>
+<p align="center"><img src="docs/images/light-theme.png" alt="Light theme" width="760"></p>
+</details>
+
+<details>
+<summary><b>List view, preview and reminder pop-up</b></summary>
+<br>
+<p align="center"><img src="docs/images/list-view.png" alt="List view" width="760"></p>
+<p align="center"><img src="docs/images/preview.png" alt="Preview window" width="640"></p>
+<p align="center"><img src="docs/images/reminder-popup.png" alt="Reminder pop-up" width="560"></p>
+</details>
+
+<details>
+<summary><b>Settings</b></summary>
+<br>
+<p align="center"><img src="docs/images/settings-appearance.png" alt="Appearance settings" width="760"></p>
+</details>
+
+## Download
+
+| File | Description |
+|------|-------------|
+| `TaxClip-vX.Y.Z-setup-x64.exe` | **Recommended.** Installer in English or Turkish — the app starts in the language you pick. No administrator rights needed. |
+| `TaxClip-vX.Y.Z-windows-x64.zip` | Portable version. Extract and run `TaxClip.exe`; it follows the Windows display language. |
+
+Get both from the **[latest release](https://github.com/Taxperia/TaxClip/releases/latest)**. Every file has a `.sha256` checksum next to it.
+
+Your history lives in `%AppData%\TaxClip` and is kept when you update or uninstall.
+
+### Requirements
+
+- Windows 10 or 11 (64-bit)
+- Optional: [Tesseract OCR](https://github.com/UB-Mannheim/tesseract/wiki) for text recognition
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| <kbd>Win</kbd>+<kbd>V</kbd> | Open TaxClip (falls back to <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> if Windows reserves it) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> (hold, tap <kbd>V</kbd>) | Cycle through recent copies, release to paste |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Quick paste picker next to the cursor |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Screenshot |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | OCR from a screen region |
+
+Inside the window: <kbd>↑</kbd>/<kbd>↓</kbd> select · <kbd>Enter</kbd> copy · <kbd>Ctrl</kbd>+<kbd>Enter</kbd> paste · <kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd> search · <kbd>Ctrl</kbd>+<kbd>P</kbd> pin · <kbd>Delete</kbd> delete · <kbd>Alt</kbd>+<kbd>1</kbd>–<kbd>9</kbd> quick pick · <kbd>Esc</kbd> close.
+
+Every global shortcut can be changed in **Settings › General**.
+
+## Run from source
 
 ```bash
+git clone https://github.com/Taxperia/TaxClip.git
+cd TaxClip
+python -m venv .venv
+.venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
 ```
 
-On first launch, “Start with Windows” is enabled (you can turn it off from the tray menu).
+Python 3.10 or newer is required.
 
-## Hotkeys
-
-- TaxClip tries to register **Win+V** first. If Windows reserves that shortcut, it falls back to **Ctrl+Shift+V** and shows a tray notice.
-- Change the hotkey in `%AppData%/TaxClip/settings.json` (`"hotkey"`), then restart. Examples: `windows+v`, `ctrl+shift+v`, `alt+space`.
-- Running as administrator can help on some systems where global hooks are restricted.
-
-Useful panel shortcuts (when the history UI is open): ↑/↓ select, Enter copy, Ctrl+Enter paste, Delete, Ctrl+P pin, Ctrl+F search, Alt+1–9, Tab, Esc.
-
-## Usage
-
-- TaxClip runs in the background and shows a tray icon.
-- Press the global hotkey to open history (full window or compact panel).
-- Hover a card for copy, enlarge, favorite, and delete; click a card to copy (window hide behavior is controlled by `"hide_after_copy"` in settings).
-- Use the search bar to filter text/HTML content.
-
-## Data locations
-
-| Data | Path |
-|------|------|
-| Database | `%AppData%/TaxClip/taxclip.db` |
-| Settings | `%AppData%/TaxClip/settings.json` |
-
-Startup registration: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `TaxClip`.
-
-## Build (EXE)
+### Build the executable and installer
 
 ```bash
 pip install pyinstaller
-build_with_runtime_dir.bat
+pyinstaller TaxClip.spec --noconfirm
 ```
 
-- Uses `--noconsole` to hide the console window.
-- App icon is generated from `assets/icons/logo.png` → `assets/icons/logo.ico`.
+The app is written to `dist\TaxClip\`. To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
+
+```bash
+ISCC.exe /DAppVersion=1.2.5 installer\TaxClip.iss
+```
+
+## Data and privacy
+
+| Data | Location |
+|------|----------|
+| Database | `%AppData%\TaxClip\taxclip.db` |
+| Settings | `%AppData%\TaxClip\settings.json` |
+| Protected secrets | `%AppData%\TaxClip\settings.secrets` (Windows DPAPI) |
+| Start with Windows | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → `TaxClip` |
+
+TaxClip works offline. Nothing leaves your computer unless you turn on Google Drive sync or share an item yourself. See [SECURITY.md](SECURITY.md) for the security model and how to report a vulnerability.
+
+## Contributing
+
+Bug reports and ideas are welcome — please use the [issue templates](https://github.com/Taxperia/TaxClip/issues/new/choose). Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md) first.
 
 ## License
 
-See [LICENSE.md](LICENSE.md). Personal and educational use only; commercial use is not permitted. Attribution to Miyotu is required.
+TaxClip is source-available under the [Miyotu Software License](LICENSE.md): free for personal and educational use; commercial use, resale and re-licensing are not permitted. Attribution to Miyotu is required.
 
-## Links
-
-- Website: [https://miyotu.com](https://miyotu.com)
-- Releases: [GitHub Releases](https://github.com/Taxperia/TaxClip/releases)
+<div align="center">
+<br>
+<img src="assets/icons/logo_256.png" alt="" width="40"><br>
+<sub>Made by <a href="https://miyotu.com">Miyotu</a></sub>
+</div>
