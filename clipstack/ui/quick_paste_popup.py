@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..storage import ClipItemType
+from ..i18n import L
 
 # ---------------------------------------------------------------------------
 # Win32 yardımcıları
@@ -222,11 +223,11 @@ def _relative_time(created_at: str) -> str:
         return ""
     secs = int((datetime.now() - dt).total_seconds())
     if secs < 60:
-        return "şimdi"
+        return L("şimdi")
     if secs < 3600:
-        return f"{secs // 60} dk"
+        return L('{0} dk').format(secs // 60)
     if secs < 86400:
-        return f"{secs // 3600} sa"
+        return L('{0} sa').format(secs // 3600)
     return f"{secs // 86400} g"
 
 
@@ -412,6 +413,7 @@ class _ItemRow(QWidget):
 
         t = int(_row(item, "item_type", 0))
         glyph, type_name = _TYPE_META.get(t, ("?", ""))
+        type_name = L(type_name)
 
         thumb_set = False
         if t == int(ClipItemType.IMAGE) and not masked:
@@ -438,12 +440,12 @@ class _ItemRow(QWidget):
             lay.addWidget(icon)
 
         if masked:
-            text = "•••••••• (hassas içerik)"
+            text = L("•••••••• (hassas içerik)")
         else:
             text = _plain_preview(item)
             if not text and t == int(ClipItemType.IMAGE):
-                text = "Görsel"
-        text = text or "(boş)"
+                text = L("Görsel")
+        text = text or L("(boş)")
         if len(text) > 160:
             text = text[:157] + "…"
         preview = _ElidedLabel(text)
@@ -495,7 +497,7 @@ class QuickPastePopup(QWidget):
 
         header = QHBoxLayout()
         header.setContentsMargins(6, 2, 6, 0)
-        self._title = QLabel("Hızlı Yapıştır")
+        self._title = QLabel(L("Hızlı Yapıştır"))
         self._title.setObjectName("QPTitle")
         header.addWidget(self._title)
         header.addStretch(1)
@@ -506,7 +508,7 @@ class QuickPastePopup(QWidget):
 
         self._search = QLineEdit()
         self._search.setObjectName("QPSearch")
-        self._search.setPlaceholderText("Ara…  (↑ ↓ seç · Enter yapıştır · Esc kapat)")
+        self._search.setPlaceholderText(L("Ara…  (↑ ↓ seç · Enter yapıştır · Esc kapat)"))
         self._search.setClearButtonEnabled(True)
         self._search.textChanged.connect(self._apply_filter)
         self._search.installEventFilter(self)
@@ -524,7 +526,7 @@ class QuickPastePopup(QWidget):
         self._list.currentRowChanged.connect(self._sync_selected_rows)
         lay.addWidget(self._list)
 
-        self._empty = QLabel("Eşleşen içerik yok")
+        self._empty = QLabel(L("Eşleşen içerik yok"))
         self._empty.setObjectName("QPEmpty")
         self._empty.setAlignment(Qt.AlignCenter)
         self._empty.hide()
@@ -707,8 +709,8 @@ class QuickPastePopup(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setWindowFlag(Qt.WindowDoesNotAcceptFocus, True)
         self._search.hide()
-        self._title.setText("Hızlı Yapıştır")
-        self._hint.setText(f"{hotkey_text} ile sonrakine geç · bırakınca yapıştırılır · Esc iptal")
+        self._title.setText(L("Hızlı Yapıştır"))
+        self._hint.setText(L('{0} ile sonrakine geç · bırakınca yapıştırılır · Esc iptal').format(hotkey_text))
         self._prepare("cycle", items, limit, is_masked, anchor)
         self.show()
         self.raise_()
@@ -718,8 +720,8 @@ class QuickPastePopup(QWidget):
         self.setAttribute(Qt.WA_ShowWithoutActivating, False)
         self.setWindowFlag(Qt.WindowDoesNotAcceptFocus, False)
         self._search.show()
-        self._title.setText("Yapıştırılacak içeriği seç")
-        self._hint.setText("↑ ↓ / fare ile seç · Enter veya tık ile yapıştır · 1-9 hızlı seçim")
+        self._title.setText(L("Yapıştırılacak içeriği seç"))
+        self._hint.setText(L("↑ ↓ / fare ile seç · Enter veya tık ile yapıştır · 1-9 hızlı seçim"))
         self._prepare("picker", items, limit, is_masked, anchor)
         self.show()
         _force_foreground(self)

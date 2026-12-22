@@ -14,6 +14,8 @@ from PySide6.QtGui import QClipboard, QImage, QTextDocument
 from .storage import Storage, ClipItemType
 from .sensitive_detector import get_sensitive_detector, contains_sensitive_data
 from .win_process import (
+    CLIPBOARD_IGNORE_FORMATS,
+    clipboard_has_ignore_format,
     get_clipboard_owner_process_name,
     get_clipboard_sequence_number,
     get_foreground_process_name,
@@ -203,6 +205,20 @@ class ClipboardWatcher(QObject):
         excluded = self._excluded_apps()
         return proc in excluded or any(proc.endswith(x) for x in excluded)
 
+    @staticmethod
+    def _marked_as_private(md: QMimeData) -> bool:
+        """Kaynak uygulama içeriğin geçmişe alınmamasını istemiş mi?"""
+        if clipboard_has_ignore_format():
+            return True
+        for fmt in md.formats():
+            if any(name in fmt for name in CLIPBOARD_IGNORE_FORMATS):
+                return True
+            if "CanIncludeInClipboardHistory" in fmt:
+                data = bytes(md.data(fmt))
+                if data and not any(data):
+                    return True
+        return False
+
     def _remember_skipped_clipboard(self, md: QMimeData) -> None:
         """Polling'in hariç tutulan içeriği odak değişince yeniden yakalamasını önle."""
         try:
@@ -218,8 +234,11 @@ class ClipboardWatcher(QObject):
         except Exception:
             pass
 
-    def _schedule_clipboard_clear(self, text: str):
-        """Hassas veri panodan otomatik temizlensin."""
+    def _schedule_clipboard_clear(self, text: str, clipboard_text: str | None = None):
+        """Hassas veri panodan otomatik temizlensin.
+
+        *text* maskelenmemiş içeriktir; karşılaştırma panodaki ham metinle yapılır.
+        """
         if not self.settings:
             return
         secs = int(self.settings.get("auto_clear_clipboard_seconds", 0) or 0)
@@ -232,12 +251,17 @@ class ClipboardWatcher(QObject):
             self._clear_timer.deleteLater()
         self._clear_timer = QTimer(self)
         self._clear_timer.setSingleShot(True)
-        captured = text
+        captured = text if clipboard_text is None else clipboard_text
+        captured_seq = get_clipboard_sequence_number()
 
         def _clear():
             try:
-                current = self.clipboard.text()
-                if current == captured:
+                if captured:
+                    unchanged = self.clipboard.text() == captured
+                else:
+                    # Yalnızca HTML taşıyan pano: metin boş olduğu için sıra numarasına bak
+                    unchanged = captured_seq is not None and get_clipboard_sequence_number() == captured_seq
+                if unchanged:
                     self.clipboard.clear()
                     print(f"[CLIPBOARD] Hassas içerik {secs}s sonra temizlendi")
             except Exception:
@@ -284,9 +308,20 @@ class ClipboardWatcher(QObject):
             # Pano başka bir süreç tarafından kilitli ya da henüz doldurulmadı.
             return _RETRY
 
+        if self._marked_as_private(md):
+            self._remember_skipped_clipboard(md)
+            print("[CLIPBOARD] Kaynak uygulama içeriği gizli işaretlemiş; kaydedilmedi")
+            return
+
         image_only = self._is_image_only(md)
-        source_app = get_foreground_process_name() or get_clipboard_owner_process_name()
-        if self._should_skip_source_app(source_app, image_only=image_only):
+        foreground_app = get_foreground_process_name()
+        owner_app = get_clipboard_owner_process_name()
+        source_app = foreground_app or owner_app
+        # Parola yöneticisi kopyalayıp küçülebilir: öndeki pencere başka olsa da
+        # panoya gerçekten yazan uygulama ayrıca kontrol edilir.
+        if self._should_skip_source_app(source_app, image_only=image_only) or (
+            owner_app and self._should_skip_source_app(owner_app)
+        ):
             self._remember_skipped_clipboard(md)
             print(f"[CLIPBOARD] Hariç tutulan/belirlenemeyen uygulama: {source_app or 'bilinmiyor'}")
             return
@@ -333,7 +368,13 @@ class ClipboardWatcher(QObject):
             return
 
         html = md.html() if md.hasHtml() else ""
-        text = md.text().strip() if md.hasText() else ""
+        raw_text = md.text() if md.hasText() else ""
+        text = raw_text.strip()
+
+        # Ayarlar yeniden başlatmadan geçerli olsun
+        self.sensitive_detector = get_sensitive_detector(self.settings)
+        # Kayıt engellense ya da maskelense de panodaki asıl metin temizlenmeli
+        self._schedule_clipboard_clear(text or html_to_plain_text(html).strip(), raw_text)
 
         # 2) URL'leri tekilleştirip HTTPS TEXT olarak kaydet
         url_from_html = extract_href_from_html(html) if html else None
@@ -384,7 +425,6 @@ class ClipboardWatcher(QObject):
                 )
                 if row is not None:
                     self.item_added.emit(row)
-                    self._schedule_clipboard_clear(norm_text)
                 return
 
             # Gerçek zengin HTML ise ham HTML'i kaydet (önizleme düz metin olacak)
@@ -426,7 +466,6 @@ class ClipboardWatcher(QObject):
             )
             if row is not None:
                 self.item_added.emit(row)
-                self._schedule_clipboard_clear(norm_text)
 
     # ---- Polling fallback ----
     def _poll_clipboard(self):

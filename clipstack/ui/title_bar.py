@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QWidget,
 )
+from ..i18n import L
 
 _IS_WIN = sys.platform.startswith("win")
 
@@ -159,16 +160,16 @@ class WindowTitleBar(QWidget):
         lay.addStretch(1)
 
         self.btn_pin = _CaptionButton("pin")
-        self.btn_pin.setToolTip("Her zaman üstte tut")
+        self.btn_pin.setToolTip(L("Her zaman üstte tut"))
         self.btn_pin.toggled.connect(self._on_pin)
         self.btn_min = _CaptionButton("min")
-        self.btn_min.setToolTip("Simge durumuna küçült")
+        self.btn_min.setToolTip(L("Simge durumuna küçült"))
         self.btn_min.clicked.connect(self._window.showMinimized)
         self.btn_max = _CaptionButton("max")
-        self.btn_max.setToolTip("Ekranı kapla")
+        self.btn_max.setToolTip(L("Ekranı kapla"))
         self.btn_max.clicked.connect(self._toggle_max)
         self.btn_close = _CaptionButton("close")
-        self.btn_close.setToolTip("Kapat")
+        self.btn_close.setToolTip(L("Kapat"))
         self.btn_close.clicked.connect(self._window.close)
         for b in (self.btn_pin, self.btn_min, self.btn_max, self.btn_close):
             lay.addWidget(b, 0, Qt.AlignTop)
@@ -186,13 +187,13 @@ class WindowTitleBar(QWidget):
         self.btn_pin.blockSignals(True)
         self.btn_pin.setChecked(bool(pinned))
         self.btn_pin.blockSignals(False)
-        self.btn_pin.setToolTip("Üstte tutmayı kapat" if pinned else "Her zaman üstte tut")
+        self.btn_pin.setToolTip(L("Üstte tutmayı kapat") if pinned else L("Her zaman üstte tut"))
         self.btn_pin.update()
 
     def sync_window_state(self):
         maximized = self._window.isMaximized()
         self.btn_max.kind = "restore" if maximized else "max"
-        self.btn_max.setToolTip("Önceki boyutuna getir" if maximized else "Ekranı kapla")
+        self.btn_max.setToolTip(L("Önceki boyutuna getir") if maximized else L("Ekranı kapla"))
         for b in (self.btn_pin, self.btn_min, self.btn_max, self.btn_close):
             b.update()
 

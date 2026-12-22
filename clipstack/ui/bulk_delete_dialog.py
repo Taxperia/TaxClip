@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QCheckBox,
     QPushButton, QMessageBox, QFrame,
 )
+from ..i18n import L
 
 
 class BulkDeleteDialog(QDialog):
@@ -23,7 +24,7 @@ class BulkDeleteDialog(QDialog):
 
     def __init__(self, parent=None, on_delete: Optional[Callable[[List[str]], None]] = None):
         super().__init__(parent)
-        self.setWindowTitle("Toplu silme")
+        self.setWindowTitle(L("Toplu silme"))
         self.setMinimumWidth(420)
         self._on_delete = on_delete
         self._checks: Dict[str, QCheckBox] = {}
@@ -32,8 +33,8 @@ class BulkDeleteDialog(QDialog):
         lay.setSpacing(12)
 
         info = QLabel(
-            "Silmek istediğiniz içerik türlerini seçin. "
-            "Onayladıktan sonra işlem geri alınamaz."
+            L("Silmek istediğiniz içerik türlerini seçin. "
+            "Onayladıktan sonra işlem geri alınamaz.")
         )
         info.setWordWrap(True)
         info.setObjectName("BulkDeleteInfo")
@@ -44,7 +45,7 @@ class BulkDeleteDialog(QDialog):
         box_lay = QVBoxLayout(box)
         box_lay.setSpacing(8)
         for key, label in self.TARGETS:
-            cb = QCheckBox(label)
+            cb = QCheckBox(L(label))
             cb.setChecked(False)
             self._checks[key] = cb
             box_lay.addWidget(cb)
@@ -52,10 +53,10 @@ class BulkDeleteDialog(QDialog):
 
         btns = QHBoxLayout()
         btns.addStretch(1)
-        self.btn_cancel = QPushButton("İptal")
+        self.btn_cancel = QPushButton(L("İptal"))
         self.btn_cancel.clicked.connect(self.reject)
         btns.addWidget(self.btn_cancel)
-        self.btn_delete = QPushButton("Sil")
+        self.btn_delete = QPushButton(L("Sil"))
         self.btn_delete.setProperty("class", "accent")
         self.btn_delete.clicked.connect(self._confirm_and_delete)
         btns.addWidget(self.btn_delete)
@@ -67,16 +68,16 @@ class BulkDeleteDialog(QDialog):
     def _confirm_and_delete(self):
         targets = self.selected_targets()
         if not targets:
-            QMessageBox.information(self, "Toplu silme", "En az bir içerik türü seçin.")
+            QMessageBox.information(self, L("Toplu silme"), L("En az bir içerik türü seçin."))
             return
         labels = [lbl for k, lbl in self.TARGETS if k in targets]
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Warning)
-        mb.setWindowTitle("Emin misiniz?")
+        mb.setWindowTitle(L("Emin misiniz?"))
         mb.setText(
-            "Aşağıdaki içerikler kalıcı olarak silinecek:\n\n• "
+            L("Aşağıdaki içerikler kalıcı olarak silinecek:\n\n• ")
             + "\n• ".join(labels)
-            + "\n\nBu işlem geri alınamaz. Devam edilsin mi?"
+            + L("\n\nBu işlem geri alınamaz. Devam edilsin mi?")
         )
         mb.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         mb.setDefaultButton(QMessageBox.No)

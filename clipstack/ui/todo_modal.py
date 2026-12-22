@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, QSize, Signal
 
 from .card_dialog import CardDialog
 from .line_icons import line_icon, check_box_file
+from ..i18n import L
 
 
 def _rgba(c, a: float) -> str:
@@ -52,7 +53,7 @@ class TodoItemRow(QWidget):
         btn_delete.setFixedSize(28, 28)
         btn_delete.setAutoRaise(True)
         btn_delete.setCursor(Qt.PointingHandCursor)
-        btn_delete.setToolTip("Görevi sil")
+        btn_delete.setToolTip(L("Görevi sil"))
         btn_delete.clicked.connect(self._on_delete)
         layout.addWidget(btn_delete)
 
@@ -95,12 +96,12 @@ class TodoModal(CardDialog):
 
         if list_name is None:
             list_data = storage.get_todo_list_by_id(list_id)
-            list_name = list_data.get("name", "Liste") if list_data else "Liste"
+            list_name = list_data.get("name", L("Liste")) if list_data else L("Liste")
         self.current_list_name = list_name
 
         super().__init__(parent, title=list_name, icon="list", size=(600, 520), min_size=(420, 360))
 
-        self.add_header_action(line_icon("edit"), "Liste adını düzenle", self._edit_name)
+        self.add_header_action(line_icon("edit"), L("Liste adını düzenle"), self._edit_name)
         # Eski kodla uyum
         self.title_lbl = self.lbl_title
 
@@ -109,11 +110,11 @@ class TodoModal(CardDialog):
         input_row = QHBoxLayout()
         input_row.setSpacing(8)
         self.new_todo_input = QLineEdit()
-        self.new_todo_input.setPlaceholderText("Yeni görev ekle ve Enter'a bas…")
+        self.new_todo_input.setPlaceholderText(L("Yeni görev ekle ve Enter'a bas…"))
         self.new_todo_input.returnPressed.connect(self._add_todo)
         input_row.addWidget(self.new_todo_input, 1)
 
-        btn_add = QPushButton("Ekle")
+        btn_add = QPushButton(L("Ekle"))
         btn_add.setProperty("class", "accent")
         # Vurgu butonu açık renkliyse (Koyu/Mono tema) koyu, değilse beyaz ikon
         btn_add.setIcon(line_icon("plus", "#0a0a0a" if self._theme["accent"].lightness() > 180 else "#ffffff"))
@@ -137,7 +138,7 @@ class TodoModal(CardDialog):
         scroll.setWidget(self.todos_container)
         layout.addWidget(scroll, 1)
 
-        self.lbl_empty = QLabel("Henüz görev yok. Yukarıdan ilk görevini ekle.")
+        self.lbl_empty = QLabel(L("Henüz görev yok. Yukarıdan ilk görevini ekle."))
         self.lbl_empty.setObjectName("CardFieldLabel")
         self.lbl_empty.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.lbl_empty)
@@ -172,7 +173,7 @@ class TodoModal(CardDialog):
         rows = [r for r in self.todos_container.findChildren(TodoItemRow) if not r.isHidden()]
         total = len(rows)
         done = sum(1 for r in rows if r.checkbox.isChecked())
-        self.set_subtitle(f"{total} görev · {done} tamamlandı" if total else "Boş liste")
+        self.set_subtitle(L('{0} görev · {1} tamamlandı').format(total, done) if total else L("Boş liste"))
         self.lbl_empty.setVisible(total == 0)
 
     def _load_todos(self):
@@ -197,11 +198,11 @@ class TodoModal(CardDialog):
             self.new_todo_input.clear()
             self._load_todos()
         except Exception as e:
-            QMessageBox.critical(self, "Hata", f"Ekleme hatası: {e}")
+            QMessageBox.critical(self, L("Hata"), L('Ekleme hatası: {0}').format(e))
 
     def _edit_name(self):
         new_name, ok = QInputDialog.getText(
-            self, "Liste Adını Düzenle", "Yeni ad:", text=self.lbl_title.text()
+            self, L("Liste Adını Düzenle"), L("Yeni ad:"), text=self.lbl_title.text()
         )
         if ok and new_name.strip():
             self.storage.update_todo_list_name(self.list_id, new_name.strip())

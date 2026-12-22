@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 from typing import Optional
+from .i18n import L
 
 
 def _is_windows() -> bool:
@@ -19,7 +20,7 @@ def protect_data(plaintext: bytes, entropy: Optional[bytes] = None) -> bytes:
     if not plaintext:
         return b""
     if not _is_windows():
-        raise RuntimeError("Güvenli depolama yalnızca Windows DPAPI ile kullanılabilir.")
+        raise RuntimeError(L("Güvenli depolama yalnızca Windows DPAPI ile kullanılabilir."))
 
     import ctypes
     from ctypes import wintypes
@@ -65,7 +66,7 @@ def unprotect_data(protected: bytes, entropy: Optional[bytes] = None) -> bytes:
     if not protected:
         return b""
     if not _is_windows():
-        raise RuntimeError("Güvenli depolama yalnızca Windows DPAPI ile kullanılabilir.")
+        raise RuntimeError(L("Güvenli depolama yalnızca Windows DPAPI ile kullanılabilir."))
 
     import ctypes
     from ctypes import wintypes

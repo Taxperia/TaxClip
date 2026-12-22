@@ -29,6 +29,7 @@ from PySide6.QtGui import (
 
 from ..storage import ClipItemType
 from ..utils import copy_to_clipboard_safely
+from ..i18n import L
 
 
 class DrawingTool(Enum):
@@ -233,7 +234,7 @@ class ScreenshotOverlay(QWidget):
 
     def _draw_hint(self, painter: QPainter):
         """Kullanıcıya seçim ipucu göster"""
-        text = "Ekran alıntısı almak için bir bölge seçin  •  ESC: İptal"
+        text = L("Ekran alıntısı almak için bir bölge seçin  •  ESC: İptal")
         font = QFont("Segoe UI", 14)
         painter.setFont(font)
         painter.setPen(QColor(255, 255, 255, 200))
@@ -461,15 +462,15 @@ class ScreenshotOverlay(QWidget):
         
         # Çizim araçları (font-based icons)
         tools = [
-            (DrawingTool.PEN, "\u2710", "Kalem"),
-            (DrawingTool.HIGHLIGHTER, "\u2591", "Fosforlu Kalem"),
-            (DrawingTool.LINE, "\u2215", "Çizgi"),
-            (DrawingTool.ARROW, "\u279D", "Ok"),
-            (DrawingTool.RECT, "\u25A1", "Dikdörtgen"),
-            (DrawingTool.FILLED_RECT, "\u25A0", "Dolu Dikdörtgen"),
-            (DrawingTool.ELLIPSE, "\u25CB", "Daire/Elips"),
-            (DrawingTool.TEXT, "T", "Metin"),
-            (DrawingTool.BLUR, "\u2593", "Bulanıklaştır"),
+            (DrawingTool.PEN, "\u2710", L("Kalem")),
+            (DrawingTool.HIGHLIGHTER, "\u2591", L("Fosforlu Kalem")),
+            (DrawingTool.LINE, "\u2215", L("Çizgi")),
+            (DrawingTool.ARROW, "\u279D", L("Ok")),
+            (DrawingTool.RECT, "\u25A1", L("Dikdörtgen")),
+            (DrawingTool.FILLED_RECT, "\u25A0", L("Dolu Dikdörtgen")),
+            (DrawingTool.ELLIPSE, "\u25CB", L("Daire/Elips")),
+            (DrawingTool.TEXT, "T", L("Metin")),
+            (DrawingTool.BLUR, "\u2593", L("Bulanıklaştır")),
         ]
         
         self._tool_buttons = {}
@@ -493,7 +494,7 @@ class ScreenshotOverlay(QWidget):
         # Renk butonu
         self._color_btn = QPushButton()
         self._color_btn.setFixedSize(32, 32)
-        self._color_btn.setToolTip("Renk Seç")
+        self._color_btn.setToolTip(L("Renk Seç"))
         self._update_color_btn()
         self._color_btn.clicked.connect(self._pick_color)
         layout.addWidget(self._color_btn)
@@ -502,7 +503,7 @@ class ScreenshotOverlay(QWidget):
         self._width_btn = QPushButton(f"{self._draw_width}px")
         self._width_btn.setAccessibleName("width-btn")
         self._width_btn.setFixedSize(38, 32)
-        self._width_btn.setToolTip("Kalınlık")
+        self._width_btn.setToolTip(L("Kalınlık"))
         self._width_btn.clicked.connect(self._pick_width)
         layout.addWidget(self._width_btn)
         
@@ -515,7 +516,7 @@ class ScreenshotOverlay(QWidget):
         # Geri al
         undo_btn = QPushButton("\u21B6")
         undo_btn.setFixedSize(32, 32)
-        undo_btn.setToolTip("Geri Al (Ctrl+Z)")
+        undo_btn.setToolTip(L("Geri Al (Ctrl+Z)"))
         undo_btn.clicked.connect(self._undo)
         layout.addWidget(undo_btn)
         
@@ -526,16 +527,16 @@ class ScreenshotOverlay(QWidget):
         layout.addWidget(sep3)
         
         # Kopyala
-        copy_btn = QPushButton("Kopyala")
+        copy_btn = QPushButton(L("Kopyala"))
         copy_btn.setAccessibleName("action-btn")
-        copy_btn.setToolTip("Panoya Kopyala (Ctrl+C)")
+        copy_btn.setToolTip(L("Panoya Kopyala (Ctrl+C)"))
         copy_btn.clicked.connect(self._copy_to_clipboard)
         layout.addWidget(copy_btn)
         
         # Kaydet
-        save_btn = QPushButton("Kaydet")
+        save_btn = QPushButton(L("Kaydet"))
         save_btn.setAccessibleName("action-btn")
-        save_btn.setToolTip("Dosyaya Kaydet (Ctrl+S)")
+        save_btn.setToolTip(L("Dosyaya Kaydet (Ctrl+S)"))
         save_btn.clicked.connect(self._save_to_file)
         layout.addWidget(save_btn)
         
@@ -543,7 +544,7 @@ class ScreenshotOverlay(QWidget):
         cancel_btn = QPushButton("\u2715")
         cancel_btn.setAccessibleName("cancel-btn")
         cancel_btn.setFixedSize(32, 32)
-        cancel_btn.setToolTip("İptal (ESC)")
+        cancel_btn.setToolTip(L("İptal (ESC)"))
         cancel_btn.clicked.connect(self._cancel)
         layout.addWidget(cancel_btn)
         
@@ -596,7 +597,7 @@ class ScreenshotOverlay(QWidget):
     
     def _pick_color(self):
         """Renk seçici"""
-        color = QColorDialog.getColor(self._draw_color, self, "Renk Seçin")
+        color = QColorDialog.getColor(self._draw_color, self, L("Renk Seçin"))
         if color.isValid():
             self._draw_color = color
             self._update_color_btn()
@@ -781,7 +782,7 @@ class ScreenshotOverlay(QWidget):
         local = QPointF(pos.x() - sel.x(), pos.y() - sel.y())
         
         text, ok = QInputDialog.getText(
-            self, "Metin Ekle", "Metin:",
+            self, L("Metin Ekle"), L("Metin:"),
             QLineEdit.EchoMode.Normal, ""
         )
         
@@ -866,7 +867,7 @@ class ScreenshotOverlay(QWidget):
         default_name = str(save_dir / f"screenshot_{timestamp}.png")
         
         file_path, _ = QFileDialog.getSaveFileName(
-            self, "Ekran Görüntüsünü Kaydet", default_name,
+            self, L("Ekran Görüntüsünü Kaydet"), default_name,
             "PNG (*.png);;JPEG (*.jpg);;BMP (*.bmp)"
         )
         

@@ -11,6 +11,7 @@ from clipstack.utils_crypto import encrypt_aes256, decrypt_aes256, encrypt_bytes
 from clipstack.sensitive_detector import get_sensitive_detector
 from datetime import datetime, timedelta
 from rapidfuzz import fuzz
+from .i18n import L
 
 
 _whitespace_re = re.compile(r"\s+")
@@ -165,7 +166,7 @@ class Storage:
         if not password:
             return row_dict
 
-        for field in ("text_content", "html_content", "ocr_text"):
+        for field in self._ENCRYPTED_TEXT_COLUMNS["clip_items"]:
             if row_dict.get(field):
                 row_dict[field] = _decrypt_field_if_needed(row_dict[field], password)
         if row_dict.get("image_blob"):
@@ -225,7 +226,7 @@ class Storage:
         return candidate_resolved
 
     _ENCRYPTED_TEXT_COLUMNS = {
-        "clip_items": ("text_content", "html_content", "ocr_text"),
+        "clip_items": ("text_content", "html_content", "ocr_text", "custom_title", "tags", "collection"),
         "notes": ("content",),
         "reminders": ("title", "description"),
         "snippets": ("title", "code", "tags"),
@@ -272,6 +273,46 @@ class Storage:
         # Henüz şifrelenmiş kayıt yoksa yeni parola güvenle kurulabilir.
         return not saw_candidate
 
+    def has_encrypted_data(self) -> bool:
+        """Veritabanında şifreli görünen kayıt var mı? (ayar dosyası kaybolduğunda)"""
+        cur = self.conn.cursor()
+        for table, field in (
+            ("clip_items", "text_content"), ("notes", "content"),
+            ("snippets", "code"), ("drawings", "image_data"),
+        ):
+            for row in cur.execute(
+                f"SELECT {field} FROM {table} WHERE {field} IS NOT NULL ORDER BY id DESC LIMIT 20"
+            ):
+                value = row[0]
+                # Çizimler zaten base64 PNG'dir; şifreli olan PNG imzasıyla başlamaz
+                if _looks_like_encrypted_value(value) and not value.startswith("iVBORw0KGgo"):
+                    try:
+                        base64.b64decode(value).decode("utf-8")
+                    except UnicodeDecodeError:
+                        return True
+        row = cur.execute("SELECT 1 FROM clip_items WHERE substr(image_blob, 1, 4) = ? LIMIT 1", (b"ENC1",)).fetchone()
+        return row is not None
+
+    def encrypt_plain_metadata(self) -> int:
+        """Eski sürümlerin açık bıraktığı kart adı, etiket ve koleksiyonları şifrele."""
+        password = self._get_encryption_password()
+        if not password:
+            return 0
+        cur = self.conn.cursor()
+        changed = 0
+        for field in ("custom_title", "tags", "collection"):
+            for row in cur.execute(
+                f"SELECT id, {field} FROM clip_items WHERE {field} IS NOT NULL AND {field} != ''"
+            ).fetchall():
+                if not _looks_like_encrypted_value(row[1]):
+                    cur.execute(
+                        f"UPDATE clip_items SET {field} = ? WHERE id = ?",
+                        (encrypt_aes256(row[1], password), row[0]),
+                    )
+                    changed += 1
+        self.conn.commit()
+        return changed
+
     @staticmethod
     def _atomic_write(path: Path, payload: bytes) -> None:
         temp_path = path.with_name(f".{path.name}.taxclip-tmp")
@@ -281,7 +322,7 @@ class Storage:
     def migrate_encryption(self, password: str, enable: bool) -> None:
         """Mevcut kayıtları ve harici görselleri şifreli/çözülmüş duruma taşı."""
         if not password:
-            raise ValueError("Şifreleme parolası boş olamaz.")
+            raise ValueError(L("Şifreleme parolası boş olamaz."))
 
         cur = self.conn.cursor()
         cur.execute("BEGIN IMMEDIATE")
@@ -441,6 +482,7 @@ class Storage:
             ("tags", "TEXT"),
             ("collection", "TEXT"),
             ("is_sensitive", "INTEGER NOT NULL DEFAULT 0"),
+            ("favorited_at", "TEXT"),
         ):
             try:
                 cur.execute(f"SELECT {col} FROM clip_items LIMIT 1")
@@ -645,6 +687,11 @@ class Storage:
         source_app: Optional[str] = None,
         is_sensitive: bool = False,
     ) -> Optional[sqlite3.Row]:
+        if self.settings and self.settings.get("encrypt_data", False) and not self._get_encryption_password():
+            # Anahtar yokken düz metin yazmak yerine kaydı reddet
+            print("[STORAGE] Şifreleme açık ama anahtar yok; öğe kaydedilmedi")
+            return None
+
         # Yinelenenleri engelle
         last = self.get_last_item()
         if last and last["item_type"] == int(item_type):
@@ -850,6 +897,9 @@ class Storage:
             return "ORDER BY datetime(created_at) ASC, id ASC"
         if s == "used":
             return "ORDER BY COALESCE(use_count, 0) DESC, datetime(COALESCE(last_used_at, created_at)) DESC, id DESC"
+        if s == "favorited":
+            # Favoriler: en son favoriye eklenen başta (eski kayıtlarda kopyalama tarihi)
+            return "ORDER BY COALESCE(favorited_at, created_at) DESC, id DESC"
         # newest (varsayılan) — tarihe göre sırala, favori/pinned ayrımı yapma
         return "ORDER BY datetime(created_at) DESC, id DESC"
 
@@ -885,6 +935,8 @@ class Storage:
         sort: str = "newest",
     ) -> List[dict]:
         cur = self.conn.cursor()
+        if favorites_only and (sort or "newest").lower() == "newest":
+            sort = "favorited"
         order = self._clip_order_sql(sort)
         if favorites_only:
             cur.execute(
@@ -918,6 +970,8 @@ class Storage:
 
     def set_pinned(self, item_id: int, pinned: bool) -> None:
         cur = self.conn.cursor()
+        if pinned:
+            self._stamp_favorited(cur, item_id)
         cur.execute("UPDATE clip_items SET pinned = ? WHERE id = ?", (1 if pinned else 0, item_id))
         if pinned:
             cur.execute("UPDATE clip_items SET favorite = 1 WHERE id = ?", (item_id,))
@@ -935,13 +989,13 @@ class Storage:
         params = []
         if custom_title is not None:
             updates.append("custom_title = ?")
-            params.append(custom_title)
+            params.append(self._encrypt_text_field(custom_title))
         if tags is not None:
             updates.append("tags = ?")
-            params.append(tags)
+            params.append(self._encrypt_text_field(tags))
         if collection is not None:
             updates.append("collection = ?")
-            params.append(collection)
+            params.append(self._encrypt_text_field(collection))
         if not updates:
             return
         params.append(item_id)
@@ -951,9 +1005,9 @@ class Storage:
     def list_collections(self) -> List[str]:
         cur = self.conn.cursor()
         cur.execute(
-            "SELECT DISTINCT collection FROM clip_items WHERE collection IS NOT NULL AND collection != '' ORDER BY collection"
+            "SELECT DISTINCT collection FROM clip_items WHERE collection IS NOT NULL AND collection != ''"
         )
-        return [r[0] for r in cur.fetchall()]
+        return sorted({self._decrypt_text_field(r[0]) for r in cur.fetchall()})
 
     def get_item(self, item_id: int):
         cur = self.conn.cursor()
@@ -1148,8 +1202,19 @@ class Storage:
         cur.execute("DELETE FROM clip_items")
         self.conn.commit()
 
+    @staticmethod
+    def _stamp_favorited(cur, item_id: int) -> None:
+        """Favoriler listesine yeni giren öğenin eklenme anını yaz."""
+        cur.execute(
+            "UPDATE clip_items SET favorited_at = ? "
+            "WHERE id = ? AND favorite = 0 AND COALESCE(pinned, 0) = 0",
+            (datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3], item_id),
+        )
+
     def set_favorite(self, item_id: int, fav: bool):
         cur = self.conn.cursor()
+        if fav:
+            self._stamp_favorited(cur, item_id)
         cur.execute("UPDATE clip_items SET favorite = ? WHERE id = ?", (1 if fav else 0, item_id))
         self.conn.commit()
 

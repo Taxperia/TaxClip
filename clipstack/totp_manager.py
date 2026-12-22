@@ -8,6 +8,7 @@ import re
 import time
 from pathlib import Path
 from typing import Optional, Tuple
+from .i18n import L
 
 # TOTP kütüphanesi
 TOTP_AVAILABLE = False
@@ -89,7 +90,7 @@ class TOTPManager:
     def generate_secret(self) -> str:
         """Yeni TOTP secret oluştur"""
         if not TOTP_AVAILABLE:
-            raise RuntimeError("pyotp kütüphanesi yüklü değil")
+            raise RuntimeError(L("pyotp kütüphanesi yüklü değil"))
         
         self._secret = pyotp.random_base32()
         return self._secret

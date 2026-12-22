@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ..i18n import i18n
+from ..i18n import i18n, L
 from ..settings import Settings
 
 POSITIONS = [
@@ -68,7 +68,7 @@ def _tr(key: str, fallback: str) -> str:
         v = i18n.t(key)
     except Exception:
         v = ""
-    return v if v and v != key else fallback
+    return v if v and v != key else L(fallback)
 
 
 class _CloseX(QAbstractButton):

@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
 
 from ..settings import Settings
 from ..utils import resource_path, svg_icon
-from ..i18n import i18n
+from ..windows_package import PRIVACY_POLICY_URL, is_packaged
+from ..i18n import i18n, L
 from ..theme_manager import theme_manager
 from .widgets.toggle_switch import ToggleSwitch
 from .settings_chrome import (
@@ -140,7 +141,7 @@ class KeyCaptureLineEdit(QLineEdit):
             v = i18n.t(key)
         except Exception:
             v = ""
-        return v if v and v != key else fallback
+        return v if v and v != key else L(fallback)
 
     @staticmethod
     def normalize_combo(combo: str) -> str:
@@ -537,10 +538,10 @@ class SettingsDialog(QDialog):
         self.cmb_theme = QComboBox()
         self.cmb_theme.setMinimumWidth(180)
         for key, label in THEMES:
-            self.cmb_theme.addItem(label, key)
+            self.cmb_theme.addItem(L(label), key)
         from ..theme_presets import EXTRA_THEMES
         for preset in EXTRA_THEMES:
-            self.cmb_theme.addItem(preset.name, preset.key)
+            self.cmb_theme.addItem(L(preset.name), preset.key)
         self.cmb_theme.setCurrentIndex(max(0, self.cmb_theme.findData(settings.get("theme", "default"))))
         self.tgl_animations = ToggleSwitch(checked=bool(settings.get("animations", True)))
         self._row_theme = SettingRow(
@@ -585,14 +586,14 @@ class SettingsDialog(QDialog):
         appearance_inner.addWidget(self._row_animations)
 
         # Toplu silme
-        self.btn_bulk_delete = QPushButton("Toplu silme…")
+        self.btn_bulk_delete = QPushButton(L("Toplu silme…"))
         self.btn_bulk_delete.setObjectName("SecurityActionButton")
         self.btn_bulk_delete.setFixedHeight(30)
         self.btn_bulk_delete.setMaximumWidth(108)
         self.btn_bulk_delete.clicked.connect(self._open_bulk_delete)
         self._row_bulk_delete = SettingRow(
-            "Silme işlemleri",
-            "Pano, not ve diğer verileri toplu olarak temizle.",
+            L("Silme işlemleri"),
+            L("Pano, not ve diğer verileri toplu olarak temizle."),
             self.btn_bulk_delete,
         )
         appearance_inner.addWidget(self._row_bulk_delete)
@@ -617,32 +618,32 @@ class SettingsDialog(QDialog):
 
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.hide_after_copy", "Kopyalama sonrası gizle"),
-            "Öğe panoya kopyalandığında pencereyi gizle.",
+            L("Öğe panoya kopyalandığında pencereyi gizle."),
             self.tgl_hide_after_copy,
         ))
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.stay_on_top", "Pencereyi üstte tut"),
-            "Ana pencereyi diğer pencerelerin üstünde tut.",
+            L("Ana pencereyi diğer pencerelerin üstünde tut."),
             self.tgl_stay_on_top,
         ))
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.max_items", "Maksimum öğe sayısı"),
-            "Geçmişte tutulacak maksimum kopya sayısı.",
+            L("Geçmişte tutulacak maksimum kopya sayısı."),
             self.spn_max_items,
         ))
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.dedupe_ms", "Tekrar engelleme süresi (ms)"),
-            "Aynı içeriğin yeniden kaydedilmesini engelleyen süre.",
+            L("Aynı içeriğin yeniden kaydedilmesini engelleyen süre."),
             self.spn_dedupe_ms,
         ))
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.confirm_delete", "Silmeden önce onayla"),
-            "Öğeleri silmeden önce onay iste.",
+            L("Öğeleri silmeden önce onay iste."),
             self.tgl_confirm_delete,
         ))
         behavior_inner.addWidget(SettingRow(
             self._tr("settings.behavior.show_toast", "Uygulama içi bildirimleri göster"),
-            "Kısa toast bildirimlerini göster.",
+            L("Kısa toast bildirimlerini göster."),
             self.tgl_toast,
         ))
         behavior_inner.addStretch(1)
@@ -679,22 +680,22 @@ class SettingsDialog(QDialog):
 
         self.tgl_encrypt = ToggleSwitch(checked=bool(settings.get("encrypt_data", False)))
         form_s.addWidget(SettingRow(
-            "Panoyu ve notları şifrele",
-            "Kaydedilen pano öğelerini ve notları AES-256 ile korur.",
+            L("Panoyu ve notları şifrele"),
+            L("Kaydedilen pano öğelerini ve notları AES-256 ile korur."),
             self.tgl_encrypt,
         ))
 
         # Google Authenticator (TOTP)
         form_s.addWidget(_security_section("Google Authenticator"))
 
-        self.btn_totp_setup = QPushButton("2FA kur")
+        self.btn_totp_setup = QPushButton(L("2FA kur"))
         self.btn_totp_setup.clicked.connect(self._setup_totp)
 
-        self.btn_totp_remove = QPushButton("2FA'yı kaldır")
+        self.btn_totp_remove = QPushButton(L("2FA'yı kaldır"))
         self.btn_totp_remove.clicked.connect(self._remove_totp)
         self.btn_totp_remove.hide()
 
-        self.btn_totp_test = QPushButton("Test et")
+        self.btn_totp_test = QPushButton(L("Test et"))
         self.btn_totp_test.clicked.connect(self._test_totp)
         self.btn_totp_test.hide()
 
@@ -704,8 +705,8 @@ class SettingsDialog(QDialog):
             button.setMaximumWidth(108)
 
         form_s.addWidget(SettingRow(
-            "İki faktörlü doğrulama",
-            "Kurulum, kaldırma ve doğrulama testini buradan yönet.",
+            L("İki faktörlü doğrulama"),
+            L("Kurulum, kaldırma ve doğrulama testini buradan yönet."),
             _inline_controls(self.btn_totp_setup, self.btn_totp_remove, self.btn_totp_test),
         ))
 
@@ -713,24 +714,24 @@ class SettingsDialog(QDialog):
         self.tgl_totp_on_startup = ToggleSwitch(checked=bool(settings.get("totp_on_startup", False)))
         self.tgl_totp_on_startup.setEnabled(False)
         form_s.addWidget(SettingRow(
-            "Uygulama açılışında kod iste",
-            "TaxClip açılırken altı haneli doğrulama kodunu sorar.",
+            L("Uygulama açılışında kod iste"),
+            L("TaxClip açılırken altı haneli doğrulama kodunu sorar."),
             self.tgl_totp_on_startup,
         ))
 
         self.tgl_totp_hourly_lock = ToggleSwitch(checked=bool(settings.get("totp_hourly_lock", False)))
         self.tgl_totp_hourly_lock.setEnabled(False)
         form_s.addWidget(SettingRow(
-            "Her saat başı kod iste",
-            "Uygulama açıkken doğrulamayı saatlik olarak yeniler.",
+            L("Her saat başı kod iste"),
+            L("Uygulama açıkken doğrulamayı saatlik olarak yeniler."),
             self.tgl_totp_hourly_lock,
         ))
 
         self.tgl_totp_for_sensitive = ToggleSwitch(checked=bool(settings.get("totp_for_sensitive", True)))
         self.tgl_totp_for_sensitive.setEnabled(False)
         form_s.addWidget(SettingRow(
-            "Hassas veriler için kod iste",
-            "Maskelenmiş hassas içeriği açmadan önce doğrulama ister.",
+            L("Hassas veriler için kod iste"),
+            L("Maskelenmiş hassas içeriği açmadan önce doğrulama ister."),
             self.tgl_totp_for_sensitive,
         ))
 
@@ -738,163 +739,161 @@ class SettingsDialog(QDialog):
         # self._check_totp_status() will be called in showEvent
 
         # Hassas Veri Koruması
-        form_s.addWidget(_security_section("Hassas veri koruması"))
+        form_s.addWidget(_security_section(L("Hassas veri koruması")))
 
         self.tgl_sensitive_detection = ToggleSwitch(checked=bool(settings.get("sensitive_data_detection", True)))
         form_s.addWidget(SettingRow(
-            "Hassas veri algılama",
-            "Parola, kart, kimlik ve benzeri içerikleri otomatik olarak tanır.",
+            L("Hassas veri algılama"),
+            L("Parola, kart, kimlik ve benzeri içerikleri otomatik olarak tanır."),
             self.tgl_sensitive_detection,
         ))
 
         self.tgl_mask_credit_cards = ToggleSwitch(checked=bool(settings.get("mask_credit_cards", True)))
         form_s.addWidget(SettingRow(
-            "Kredi kartlarını maskele",
-            "Kart numaralarının yalnızca güvenli bölümünü gösterir.",
+            L("Kredi kartlarını maskele"),
+            L("Kart numaralarının yalnızca güvenli bölümünü gösterir."),
             self.tgl_mask_credit_cards,
         ))
 
         self.tgl_mask_passwords = ToggleSwitch(checked=bool(settings.get("mask_passwords", True)))
         form_s.addWidget(SettingRow(
-            "Şifreleri maskele",
-            "Parola olarak algılanan metinleri kartlarda gizler.",
+            L("Şifreleri maskele"),
+            L("Parola olarak algılanan metinleri kartlarda gizler."),
             self.tgl_mask_passwords,
         ))
 
         self.tgl_mask_api_keys = ToggleSwitch(checked=bool(settings.get("mask_api_keys", True)))
         form_s.addWidget(SettingRow(
-            "API anahtarlarını maskele",
-            "Erişim anahtarlarının ekranda açıkça görünmesini engeller.",
+            L("API anahtarlarını maskele"),
+            L("Erişim anahtarlarının ekranda açıkça görünmesini engeller."),
             self.tgl_mask_api_keys,
         ))
 
         self.tgl_mask_emails = ToggleSwitch(checked=bool(settings.get("mask_emails", False)))
         form_s.addWidget(SettingRow(
-            "E-posta adreslerini maskele",
-            "Algılanan e-posta adreslerinin bir bölümünü gizler.",
+            L("E-posta adreslerini maskele"),
+            L("Algılanan e-posta adreslerinin bir bölümünü gizler."),
             self.tgl_mask_emails,
         ))
 
         self.tgl_mask_phones = ToggleSwitch(checked=bool(settings.get("mask_phones", False)))
         form_s.addWidget(SettingRow(
-            "Telefon numaralarını maskele",
-            "Algılanan telefon numaralarının bir bölümünü gizler.",
+            L("Telefon numaralarını maskele"),
+            L("Algılanan telefon numaralarının bir bölümünü gizler."),
             self.tgl_mask_phones,
         ))
 
         self.tgl_mask_tc_ids = ToggleSwitch(checked=bool(settings.get("mask_tc_ids", True)))
         form_s.addWidget(SettingRow(
-            "T.C. kimlik numaralarını maskele",
-            "On bir haneli kimlik numaralarını kartlarda gizler.",
+            L("T.C. kimlik numaralarını maskele"),
+            L("On bir haneli kimlik numaralarını kartlarda gizler."),
             self.tgl_mask_tc_ids,
         ))
 
         self.tgl_mask_ibans = ToggleSwitch(checked=bool(settings.get("mask_ibans", True)))
         form_s.addWidget(SettingRow(
-            "IBAN numaralarını maskele",
-            "Banka hesap numaralarının açıkça görünmesini engeller.",
+            L("IBAN numaralarını maskele"),
+            L("Banka hesap numaralarının açıkça görünmesini engeller."),
             self.tgl_mask_ibans,
         ))
 
         self.tgl_block_sensitive = ToggleSwitch(checked=bool(settings.get("block_sensitive_data", False)))
         form_s.addWidget(SettingRow(
-            "Hassas veriyi hiç kaydetme",
-            "Algılanan hassas içeriği pano geçmişine eklemez.",
+            L("Hassas veriyi hiç kaydetme"),
+            L("Algılanan hassas içeriği pano geçmişine eklemez."),
             self.tgl_block_sensitive,
         ))
 
         self.cmb_auto_clear = QComboBox()
-        self.cmb_auto_clear.addItem("Kapalı", 0)
-        self.cmb_auto_clear.addItem("15 saniye", 15)
-        self.cmb_auto_clear.addItem("30 saniye", 30)
-        self.cmb_auto_clear.addItem("60 saniye", 60)
+        self.cmb_auto_clear.addItem(L("Kapalı"), 0)
+        self.cmb_auto_clear.addItem(L("15 saniye"), 15)
+        self.cmb_auto_clear.addItem(L("30 saniye"), 30)
+        self.cmb_auto_clear.addItem(L("60 saniye"), 60)
         cur_clear = int(settings.get("auto_clear_clipboard_seconds", 30) or 0)
         idx_clear = self.cmb_auto_clear.findData(cur_clear)
         self.cmb_auto_clear.setCurrentIndex(idx_clear if idx_clear >= 0 else 2)
         self.cmb_auto_clear.setFixedWidth(190)
         form_s.addWidget(SettingRow(
-            "Hassas veriyi panodan temizle",
-            "Hassas metni seçilen süre sonunda Windows panosundan kaldırır.",
+            L("Hassas veriyi panodan temizle"),
+            L("Hassas metni seçilen süre sonunda Windows panosundan kaldırır."),
             self.cmb_auto_clear,
         ))
 
         self.tgl_exclude_apps = ToggleSwitch(checked=bool(settings.get("exclude_apps_enabled", True)))
         form_s.addWidget(SettingRow(
-            "Hariç tutulan uygulamaları atla",
-            "Belirtilen uygulamalardan kopyalanan içeriği geçmişe almaz.",
+            L("Hariç tutulan uygulamaları atla"),
+            L("Belirtilen uygulamalardan kopyalanan içeriği geçmişe almaz."),
             self.tgl_exclude_apps,
         ))
         self.txt_excluded_apps = QLineEdit(str(settings.get("excluded_apps", "")))
         self.txt_excluded_apps.setPlaceholderText("keepass.exe,1password.exe,...")
         self.txt_excluded_apps.setFixedWidth(260)
         form_s.addWidget(SettingRow(
-            "Hariç tutulan uygulamalar",
-            "Uygulama dosya adlarını virgülle ayırarak yaz.",
+            L("Hariç tutulan uygulamalar"),
+            L("Uygulama dosya adlarını virgülle ayırarak yaz."),
             self.txt_excluded_apps,
         ))
 
-        form_s.addWidget(_security_section("Uygulama kilidi"))
+        form_s.addWidget(_security_section(L("Uygulama kilidi")))
         self.tgl_windows_hello = ToggleSwitch(checked=bool(settings.get("windows_hello_enabled", False)))
         self.tgl_windows_hello.setChecked(False)
         self.tgl_windows_hello.setEnabled(False)
         form_s.addWidget(SettingRow(
-            "Windows Hello / biyometrik kilit",
-            "Bu özellik mevcut sürümde geçici olarak kullanılamıyor.",
+            L("Windows Hello / biyometrik kilit"),
+            L("Bu özellik mevcut sürümde geçici olarak kullanılamıyor."),
             self.tgl_windows_hello,
         ))
         self.tgl_bio_startup = ToggleSwitch(checked=bool(settings.get("biometric_lock_on_startup", False)))
         self.tgl_bio_startup.setChecked(False)
         self.tgl_bio_startup.setEnabled(False)
         form_s.addWidget(SettingRow(
-            "Başlangıçta kilitle",
-            "Uygulama açılırken Windows Hello doğrulaması ister.",
+            L("Başlangıçta kilitle"),
+            L("Uygulama açılırken Windows Hello doğrulaması ister."),
             self.tgl_bio_startup,
         ))
         self.spn_bio_timeout = QSpinBox()
         self.spn_bio_timeout.setObjectName("SecurityTimeoutSpin")
         self.spn_bio_timeout.setRange(0, 240)
-        self.spn_bio_timeout.setSuffix(" dk (0=kapalı)")
-        self.spn_bio_timeout.setValue(int(settings.get("biometric_lock_timeout", 15) or 0))
-        self.spn_bio_timeout.setValue(0)
-        self.spn_bio_timeout.setEnabled(False)
+        self.spn_bio_timeout.setSuffix(L(" dk (0=kapalı)"))
+        self.spn_bio_timeout.setValue(int(settings.get("biometric_lock_timeout", 0) or 0))
         self.spn_bio_timeout.setFixedWidth(190)
         form_s.addWidget(SettingRow(
-            "Hareketsizlikte kilitle",
-            "Seçilen süre boyunca işlem yapılmazsa uygulamayı kilitler.",
+            L("Hareketsizlikte kilitle"),
+            L("Seçilen süre boyunca işlem yapılmazsa uygulamayı kilitler. 2FA veya veri şifrelemesi açık olmalı."),
             self.spn_bio_timeout,
         ))
 
-        form_s.addWidget(_security_section("Saklama ve temizleme"))
+        form_s.addWidget(_security_section(L("Saklama ve temizleme")))
         self.tgl_auto_delete = ToggleSwitch(checked=bool(settings.get("auto_delete_enabled", False)))
         self.cmb_auto_delete = QComboBox()
         for d in [7, 10, 14, 30, 60, 90, 120, 180, 365]:
-            self.cmb_auto_delete.addItem(f"{d} gün", d)
+            self.cmb_auto_delete.addItem(L('{0} gün').format(d), d)
         self.cmb_auto_delete.setCurrentIndex([7, 10, 14, 30, 60, 90, 120, 180, 365].index(settings.get("auto_delete_days", 7)))
         self.cmb_auto_delete.setEnabled(self.tgl_auto_delete.isChecked())
         self.cmb_auto_delete.setFixedWidth(190)
         form_s.addWidget(SettingRow(
-            "Otomatik silme",
-            "Belirlenen süreden eski pano öğelerini otomatik temizler.",
+            L("Otomatik silme"),
+            L("Belirlenen süreden eski pano öğelerini otomatik temizler."),
             self.tgl_auto_delete,
         ))
         form_s.addWidget(SettingRow(
-            "Silme süresi",
-            "Bir öğenin geçmişte en fazla ne kadar tutulacağını seç.",
+            L("Silme süresi"),
+            L("Bir öğenin geçmişte en fazla ne kadar tutulacağını seç."),
             self.cmb_auto_delete,
         ))
 
         self.tgl_keep_fav = ToggleSwitch(checked=bool(settings.get("auto_delete_keep_fav", True)))
         form_s.addWidget(SettingRow(
-            "Favorileri koru",
-            "Otomatik temizlik sırasında favori öğeleri saklar.",
+            L("Favorileri koru"),
+            L("Otomatik temizlik sırasında favori öğeleri saklar."),
             self.tgl_keep_fav,
         ))
 
         # Resimleri harici klasöre kaydetme
         self.tgl_save_images_externally = ToggleSwitch(checked=bool(settings.get("save_images_externally", False)))
         form_s.addWidget(SettingRow(
-            "Resimleri ayrı klasöre kaydet",
-            "Pano resimlerini veritabanı yerine seçilen klasörde tutar.",
+            L("Resimleri ayrı klasöre kaydet"),
+            L("Pano resimlerini veritabanı yerine seçilen klasörde tutar."),
             self.tgl_save_images_externally,
         ))
 
@@ -902,36 +901,36 @@ class SettingsDialog(QDialog):
         self.txt_external_images_path.setText(settings.get("external_images_path", ""))
         self.txt_external_images_path.setEnabled(self.tgl_save_images_externally.isChecked())
         self.txt_external_images_path.setFixedWidth(220)
-        self.btn_browse_images_path = make_browse_button("Klasör seç")
+        self.btn_browse_images_path = make_browse_button(L("Klasör seç"))
         self.btn_browse_images_path.setEnabled(self.tgl_save_images_externally.isChecked())
         self.btn_browse_images_path.clicked.connect(self._browse_images_folder)
         form_s.addWidget(SettingRow(
-            "Resim klasörü",
-            "Harici saklama için kullanılacak klasörü seç.",
+            L("Resim klasörü"),
+            L("Harici saklama için kullanılacak klasörü seç."),
             _inline_controls(self.txt_external_images_path, self.btn_browse_images_path),
         ))
 
-        self.lbl_images_warning = QLabel("⚠️ Bu ayar açıksa resimler şifrelenmeyecek ve klasöre doğrudan kaydedilecektir.")
+        self.lbl_images_warning = QLabel(L("⚠️ Bu ayar açıksa resimler şifrelenmeyecek ve klasöre doğrudan kaydedilecektir."))
         self.lbl_images_warning.setWordWrap(True)
         self.lbl_images_warning.setObjectName("SettingsInfoText")
         self.lbl_images_warning.setVisible(self.tgl_save_images_externally.isChecked())
         form_s.addWidget(self.lbl_images_warning)
 
         # OCR (Optik Karakter Tanıma) Ayarları
-        form_s.addWidget(_security_section("OCR (Optik Karakter Tanıma)"))
+        form_s.addWidget(_security_section(L("OCR (Optik Karakter Tanıma)")))
 
         self.tgl_ocr = ToggleSwitch(checked=bool(settings.get("ocr_enabled", False)))
         form_s.addWidget(SettingRow(
-            "Resimlerdeki yazıları tanı",
-            "Pano resimlerindeki metni arama için otomatik olarak çıkarır.",
+            L("Resimlerdeki yazıları tanı"),
+            L("Pano resimlerindeki metni arama için otomatik olarak çıkarır."),
             self.tgl_ocr,
         ))
 
         self.cmb_ocr_language = QComboBox()
-        self.cmb_ocr_language.addItem("Türkçe + İngilizce", "tur+eng")
-        self.cmb_ocr_language.addItem("Sadece Türkçe", "tur")
-        self.cmb_ocr_language.addItem("Sadece İngilizce", "eng")
-        self.cmb_ocr_language.addItem("Tüm Diller", "")
+        self.cmb_ocr_language.addItem(L("Türkçe + İngilizce"), "tur+eng")
+        self.cmb_ocr_language.addItem(L("Sadece Türkçe"), "tur")
+        self.cmb_ocr_language.addItem(L("Sadece İngilizce"), "eng")
+        self.cmb_ocr_language.addItem(L("Tüm Diller"), "")
         ocr_lang = settings.get("ocr_language", "tur+eng")
         idx = self.cmb_ocr_language.findData(ocr_lang)
         if idx >= 0:
@@ -939,26 +938,26 @@ class SettingsDialog(QDialog):
         self.cmb_ocr_language.setEnabled(self.tgl_ocr.isChecked())
         self.cmb_ocr_language.setFixedWidth(190)
         form_s.addWidget(SettingRow(
-            "OCR dili",
-            "Metin tanımada kullanılacak dili veya dil grubunu seç.",
+            L("OCR dili"),
+            L("Metin tanımada kullanılacak dili veya dil grubunu seç."),
             self.cmb_ocr_language,
         ))
 
         self.txt_tesseract_path = QLineEdit()
         self.txt_tesseract_path.setText(settings.get("tesseract_path", ""))
-        self.txt_tesseract_path.setPlaceholderText("Boş bırakılırsa otomatik bulunur")
+        self.txt_tesseract_path.setPlaceholderText(L("Boş bırakılırsa otomatik bulunur"))
         self.txt_tesseract_path.setEnabled(self.tgl_ocr.isChecked())
         self.txt_tesseract_path.setFixedWidth(220)
-        self.btn_browse_tesseract = make_browse_button("Dosya seç")
+        self.btn_browse_tesseract = make_browse_button(L("Dosya seç"))
         self.btn_browse_tesseract.setEnabled(self.tgl_ocr.isChecked())
         self.btn_browse_tesseract.clicked.connect(self._browse_tesseract_path)
         form_s.addWidget(SettingRow(
-            "Tesseract yolu",
-            "Tesseract otomatik bulunamazsa uygulama dosyasını seç.",
+            L("Tesseract yolu"),
+            L("Tesseract otomatik bulunamazsa uygulama dosyasını seç."),
             _inline_controls(self.txt_tesseract_path, self.btn_browse_tesseract),
         ))
 
-        self.lbl_ocr_info = QLabel("ℹ️ Tesseract OCR kurulu değilse <a href='https://github.com/UB-Mannheim/tesseract/wiki'>buradan</a> indirebilirsiniz.")
+        self.lbl_ocr_info = QLabel(L("ℹ️ Tesseract OCR kurulu değilse <a href='https://github.com/UB-Mannheim/tesseract/wiki'>buradan</a> indirebilirsiniz."))
         self.lbl_ocr_info.setWordWrap(True)
         self.lbl_ocr_info.setOpenExternalLinks(True)
         self.lbl_ocr_info.setObjectName("SettingsInfoText")
@@ -995,11 +994,11 @@ class SettingsDialog(QDialog):
         form_v.setSpacing(14)
         
         # Video Kalitesi
-        video_header = QLabel("<b>📹 Video Kayıt Ayarları</b>")
+        video_header = QLabel(L("<b>📹 Video Kayıt Ayarları</b>"))
         form_v.addRow(video_header)
         
         # FFmpeg durum bilgisi (lazy - defer to after dialog shows)
-        self._ffmpeg_status_label = QLabel("⏳ FFmpeg kontrol ediliyor...")
+        self._ffmpeg_status_label = QLabel(L("⏳ FFmpeg kontrol ediliyor..."))
         self._ffmpeg_status_label.setStyleSheet("color: #888; padding: 6px;")
         form_v.addRow(self._ffmpeg_status_label)
         self._form_v = form_v  # keep ref for later
@@ -1012,11 +1011,11 @@ class SettingsDialog(QDialog):
         self.txt_video_save_path.setReadOnly(True)
         save_path_layout.addWidget(self.txt_video_save_path)
         
-        self.btn_browse_video_path = make_browse_button("Kaydetme klasörünü seç")
+        self.btn_browse_video_path = make_browse_button(L("Kaydetme klasörünü seç"))
         self.btn_browse_video_path.clicked.connect(self._browse_video_save_path)
         save_path_layout.addWidget(self.btn_browse_video_path)
         
-        form_v.addRow("Kaydetme Yolu:", save_path_layout)
+        form_v.addRow(L("Kaydetme Yolu:"), save_path_layout)
         
         self.cmb_video_quality = QComboBox()
         self.cmb_video_quality.addItem("🎬 4K (3840x2160)", "4K")
@@ -1028,20 +1027,20 @@ class SettingsDialog(QDialog):
         idx = self.cmb_video_quality.findData(video_quality)
         if idx >= 0:
             self.cmb_video_quality.setCurrentIndex(idx)
-        form_v.addRow("Çözünürlük:", self.cmb_video_quality)
+        form_v.addRow(L("Çözünürlük:"), self.cmb_video_quality)
         
         # FPS - FFmpeg GPU ile 60 FPS destekleniyor
         self.cmb_video_fps = QComboBox()
-        self.cmb_video_fps.addItem("📹 30 FPS (Standart)", 30)
-        self.cmb_video_fps.addItem("🎮 60 FPS (Akıcı)", 60)
-        self.cmb_video_fps.addItem("🐌 15 FPS (Düşük)", 15)
+        self.cmb_video_fps.addItem(L("📹 30 FPS (Standart)"), 30)
+        self.cmb_video_fps.addItem(L("🎮 60 FPS (Akıcı)"), 60)
+        self.cmb_video_fps.addItem(L("🐌 15 FPS (Düşük)"), 15)
         video_fps = settings.get("video_fps", 30)
         idx_fps = self.cmb_video_fps.findData(video_fps)
         if idx_fps >= 0:
             self.cmb_video_fps.setCurrentIndex(idx_fps)
         else:
             self.cmb_video_fps.setCurrentIndex(0)  # 30 FPS varsayılan
-        form_v.addRow("Kare Hızı (FPS):", self.cmb_video_fps)
+        form_v.addRow(L("Kare Hızı (FPS):"), self.cmb_video_fps)
         
         # Bitrate - GPU encoder için daha yüksek değerler
         self.spn_video_bitrate = QSpinBox()
@@ -1049,28 +1048,28 @@ class SettingsDialog(QDialog):
         self.spn_video_bitrate.setValue(int(settings.get("video_bitrate", 8000)))
         self.spn_video_bitrate.setSuffix(" kbps")
         self.spn_video_bitrate.setSingleStep(1000)
-        form_v.addRow("Bit Hızı:", self.spn_video_bitrate)
+        form_v.addRow(L("Bit Hızı:"), self.spn_video_bitrate)
         
         # Mikrofon
         form_v.addRow(QLabel(""))
-        mic_header = QLabel("<b>🎤 Mikrofon Ayarları</b>")
+        mic_header = QLabel(L("<b>🎤 Mikrofon Ayarları</b>"))
         form_v.addRow(mic_header)
         
         self.tgl_record_mic = ToggleSwitch(checked=bool(settings.get("video_record_mic", False)))
-        form_v.addRow("Mikrofon kaydet:", self.tgl_record_mic)
+        form_v.addRow(L("Mikrofon kaydet:"), self.tgl_record_mic)
         
         self.cmb_microphone = QComboBox()
-        self.cmb_microphone.addItem("Varsayılan Mikrofon", "default")
+        self.cmb_microphone.addItem(L("Varsayılan Mikrofon"), "default")
         mic_device = settings.get("video_microphone", "default")
         idx = self.cmb_microphone.findData(mic_device)
         if idx >= 0:
             self.cmb_microphone.setCurrentIndex(idx)
         self.cmb_microphone.setEnabled(self.tgl_record_mic.isChecked())
-        form_v.addRow("Mikrofon:", self.cmb_microphone)
+        form_v.addRow(L("Mikrofon:"), self.cmb_microphone)
         
         # Hotkeys
         form_v.addRow(QLabel(""))
-        hotkey_header = QLabel("<b>⌨️ Kısayol Tuşları</b>")
+        hotkey_header = QLabel(L("<b>⌨️ Kısayol Tuşları</b>"))
         form_v.addRow(hotkey_header)
         
         self.txt_hotkey_video_record = KeyCaptureLineEdit()
@@ -1078,7 +1077,7 @@ class SettingsDialog(QDialog):
         self.btn_clear_hk_video_record = QPushButton()
         self.btn_clear_hk_video_record.setObjectName("ClearIconButton")
         self.btn_clear_hk_video_record.setFixedSize(30, 30)
-        self.btn_clear_hk_video_record.setToolTip("Temizle")
+        self.btn_clear_hk_video_record.setToolTip(L("Temizle"))
         try:
             reset_icon = self.style().standardIcon(QStyle.StandardPixmap.SP_LineEditClearButton)
             self.btn_clear_hk_video_record.setIcon(reset_icon)
@@ -1089,14 +1088,14 @@ class SettingsDialog(QDialog):
         hk_video_record_row = QHBoxLayout()
         hk_video_record_row.addWidget(self.txt_hotkey_video_record, 1)
         hk_video_record_row.addWidget(self.btn_clear_hk_video_record)
-        form_v.addRow("Kayıt Başlat/Durdur:", hk_video_record_row)
+        form_v.addRow(L("Kayıt Başlat/Durdur:"), hk_video_record_row)
         
         self.txt_hotkey_instant_replay = KeyCaptureLineEdit()
         self.txt_hotkey_instant_replay.setText(KeyCaptureLineEdit.normalize_combo(str(settings.get("hotkey_instant_replay", ""))))
         self.btn_clear_hk_instant_replay = QPushButton()
         self.btn_clear_hk_instant_replay.setObjectName("ClearIconButton")
         self.btn_clear_hk_instant_replay.setFixedSize(30, 30)
-        self.btn_clear_hk_instant_replay.setToolTip("Temizle")
+        self.btn_clear_hk_instant_replay.setToolTip(L("Temizle"))
         try:
             reset_icon2 = self.style().standardIcon(QStyle.StandardPixmap.SP_LineEditClearButton)
             self.btn_clear_hk_instant_replay.setIcon(reset_icon2)
@@ -1107,7 +1106,7 @@ class SettingsDialog(QDialog):
         hk_instant_replay_row = QHBoxLayout()
         hk_instant_replay_row.addWidget(self.txt_hotkey_instant_replay, 1)
         hk_instant_replay_row.addWidget(self.btn_clear_hk_instant_replay)
-        form_v.addRow("Instant Replay Kaydet:", hk_instant_replay_row)
+        form_v.addRow(L("Instant Replay Kaydet:"), hk_instant_replay_row)
         
         # Instant Replay
         form_v.addRow(QLabel(""))
@@ -1117,10 +1116,10 @@ class SettingsDialog(QDialog):
         self.spn_replay_buffer = QSpinBox()
         self.spn_replay_buffer.setRange(15, 300)
         self.spn_replay_buffer.setValue(int(settings.get("instant_replay_buffer_seconds", 30)))
-        self.spn_replay_buffer.setSuffix(" saniye")
-        form_v.addRow("Buffer Süresi:", self.spn_replay_buffer)
+        self.spn_replay_buffer.setSuffix(L(" saniye"))
+        form_v.addRow(L("Buffer Süresi:"), self.spn_replay_buffer)
         
-        self.lbl_replay_info = QLabel("ℹ️ Instant Replay son N saniyeyi sürekli buffer'da tutar. Hotkey ile kaydettiğinizde son buffer kaydedilir.")
+        self.lbl_replay_info = QLabel(L("ℹ️ Instant Replay son N saniyeyi sürekli buffer'da tutar. Hotkey ile kaydettiğinizde son buffer kaydedilir."))
         self.lbl_replay_info.setWordWrap(True)
         self.lbl_replay_info.setStyleSheet("color: #666; font-size: 10px;")
         form_v.addRow("", self.lbl_replay_info)
@@ -1145,16 +1144,16 @@ class SettingsDialog(QDialog):
         self.cmb_tray = QComboBox()
         # 10 farklı tasarımlı ikon
         tray_icons = [
-            ("📋 Klasik Pano", "assets/icons/tray/tray1.svg"),
-            ("📄 Kağıt Yığını", "assets/icons/tray/tray2.svg"),
-            ("📝 Kopyalama Oku", "assets/icons/tray/tray3.svg"),
-            ("💾 Bellek Çipi", "assets/icons/tray/tray4.svg"),
-            ("📁 Klasör", "assets/icons/tray/tray5.svg"),
-            ("📌 Raptiyeli Not", "assets/icons/tray/tray6.svg"),
-            ("✨ Sihirli Pano", "assets/icons/tray/tray7.svg"),
-            ("☁️ Bulut Sync", "assets/icons/tray/tray8.svg"),
-            ("🛡️ Güvenli Pano", "assets/icons/tray/tray9.svg"),
-            ("⚡ Şimşek Hızı", "assets/icons/tray/tray10.svg"),
+            (L("📋 Klasik Pano"), "assets/icons/tray/tray1.svg"),
+            (L("📄 Kağıt Yığını"), "assets/icons/tray/tray2.svg"),
+            (L("📝 Kopyalama Oku"), "assets/icons/tray/tray3.svg"),
+            (L("💾 Bellek Çipi"), "assets/icons/tray/tray4.svg"),
+            (L("📁 Klasör"), "assets/icons/tray/tray5.svg"),
+            (L("📌 Raptiyeli Not"), "assets/icons/tray/tray6.svg"),
+            (L("✨ Sihirli Pano"), "assets/icons/tray/tray7.svg"),
+            (L("☁️ Bulut Sync"), "assets/icons/tray/tray8.svg"),
+            (L("🛡️ Güvenli Pano"), "assets/icons/tray/tray9.svg"),
+            (L("⚡ Şimşek Hızı"), "assets/icons/tray/tray10.svg"),
         ]
         for label, path in tray_icons:
             self.cmb_tray.addItem(label, path)
@@ -1225,7 +1224,7 @@ class SettingsDialog(QDialog):
         self.cmb_popup_position = QComboBox()
         self.cmb_popup_position.setMinimumHeight(36)
         for key, label in POSITIONS:
-            self.cmb_popup_position.addItem(label, key)
+            self.cmb_popup_position.addItem(L(label), key)
         idx = self.cmb_popup_position.findData(settings.get("reminder_popup_position", DEFAULT_POSITION))
         self.cmb_popup_position.setCurrentIndex(max(0, idx))
         form_r.addRow(self._tr("settings.reminders.popup_position", "Popup konumu"), self.cmb_popup_position)
@@ -1236,7 +1235,7 @@ class SettingsDialog(QDialog):
         self.cmb_popup_animation = QComboBox()
         self.cmb_popup_animation.setMinimumHeight(36)
         for key, label in ANIMATIONS:
-            self.cmb_popup_animation.addItem(label, key)
+            self.cmb_popup_animation.addItem(L(label), key)
         idx = self.cmb_popup_animation.findData(settings.get("reminder_popup_animation", DEFAULT_ANIMATION))
         self.cmb_popup_animation.setCurrentIndex(max(0, idx))
         self.btn_preview_popup = QPushButton(self._tr("settings.reminders.preview_popup", "Önizle"))
@@ -1289,7 +1288,7 @@ class SettingsDialog(QDialog):
             # Hazır ses değilse, özel ses olarak ekle
             if not found and current_sound != "__custom__":
                 custom_index = self.cmb_sound.count() - 1  # "Özel Ses Seç..." öncesi
-                self.cmb_sound.insertItem(custom_index, f"⭐ Özel: {Path(current_sound).name}", current_sound)
+                self.cmb_sound.insertItem(custom_index, L('⭐ Özel: {0}').format(Path(current_sound).name), current_sound)
                 self.cmb_sound.setCurrentIndex(custom_index)
         else:
             self.cmb_sound.setCurrentIndex(0)  # Default
@@ -1546,6 +1545,7 @@ class SettingsDialog(QDialog):
         self.btn_check_update.setObjectName("AboutPrimaryButton")
         self.btn_check_update.setCursor(Qt.PointingHandCursor)
         self.btn_check_update.clicked.connect(self._check_for_updates)
+        self.btn_check_update.setVisible(not is_packaged())
         update_layout.addWidget(self.btn_check_update)
         lay_ab.addWidget(update_card)
 
@@ -1563,6 +1563,10 @@ class SettingsDialog(QDialog):
         self.btn_site.setObjectName("AboutLinkButton")
         self.btn_site.setCursor(Qt.PointingHandCursor)
         self.btn_site.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://miyotu.com/")))
+        self.btn_privacy = QPushButton(links_card)
+        self.btn_privacy.setObjectName("AboutLinkButton")
+        self.btn_privacy.setCursor(Qt.PointingHandCursor)
+        self.btn_privacy.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(PRIVACY_POLICY_URL)))
         self.btn_pat = QPushButton(links_card)
         self.btn_pat.setObjectName("AboutLinkButton")
         self.btn_pat.setCursor(Qt.PointingHandCursor)
@@ -1572,6 +1576,7 @@ class SettingsDialog(QDialog):
         self.btn_coffee.setCursor(Qt.PointingHandCursor)
         self.btn_coffee.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://www.buymeacoffee.com/taxperia")))
         links_layout.addWidget(self.btn_site)
+        links_layout.addWidget(self.btn_privacy)
         links_layout.addWidget(self.btn_pat)
         links_layout.addWidget(self.btn_coffee)
         lay_ab.addWidget(links_card)
@@ -1694,7 +1699,7 @@ class SettingsDialog(QDialog):
             self.cmb_font.addItem(fam, fam)
         if current and self.cmb_font.findData(current) < 0:
             # Kayıtlı yazı tipi artık yüklü değil: yine de göster ki ayar kaybolmasın
-            self.cmb_font.addItem(f"{current} (yüklü değil)", current)
+            self.cmb_font.addItem(L('{0} (yüklü değil)').format(current), current)
         idx = self.cmb_font.findData(current)
         self.cmb_font.setCurrentIndex(idx if idx >= 0 else 0)
         self.cmb_font.blockSignals(False)
@@ -1785,7 +1790,7 @@ class SettingsDialog(QDialog):
         self.txt_excluded_apps.setText(str(defaults.get("excluded_apps", "")))
         self.tgl_windows_hello.setChecked(bool(defaults.get("windows_hello_enabled", False)))
         self.tgl_bio_startup.setChecked(bool(defaults.get("biometric_lock_on_startup", False)))
-        self.spn_bio_timeout.setValue(int(defaults.get("biometric_lock_timeout", 15) or 0))
+        self.spn_bio_timeout.setValue(int(defaults.get("biometric_lock_timeout", 0) or 0))
         self.tgl_auto_delete.setChecked(bool(defaults.get("auto_delete_enabled", False)))
         _set_combo(self.cmb_auto_delete, defaults.get("auto_delete_days", 7))
         self.tgl_keep_fav.setChecked(bool(defaults.get("auto_delete_keep_fav", True)))
@@ -1880,7 +1885,7 @@ class SettingsDialog(QDialog):
         if self._video_probe_thread and self._video_probe_thread.isRunning():
             return
 
-        self._ffmpeg_status_label.setText("⏳ FFmpeg ve mikrofonlar kontrol ediliyor...")
+        self._ffmpeg_status_label.setText(L("⏳ FFmpeg ve mikrofonlar kontrol ediliyor..."))
         self._ffmpeg_status_label.setStyleSheet("color: #888; padding: 6px;")
 
         thread = VideoProbeThread(self.settings, self)
@@ -1894,7 +1899,7 @@ class SettingsDialog(QDialog):
         """FFmpeg ile görülen mikrofonları ayarlar ekranına doldur."""
         current_value = self.cmb_microphone.currentData() or self.settings.get("video_microphone", "default")
         self.cmb_microphone.clear()
-        self.cmb_microphone.addItem("Varsayılan Mikrofon", "default")
+        self.cmb_microphone.addItem(L("Varsayılan Mikrofon"), "default")
 
         seen = set()
         for device_name in device_names or []:
@@ -1905,17 +1910,17 @@ class SettingsDialog(QDialog):
 
         idx = self.cmb_microphone.findData(current_value)
         if idx < 0 and current_value and current_value != "default":
-            self.cmb_microphone.addItem(f"Özel cihaz: {current_value}", current_value)
+            self.cmb_microphone.addItem(L('Özel cihaz: {0}').format(current_value), current_value)
             idx = self.cmb_microphone.findData(current_value)
         self.cmb_microphone.setCurrentIndex(max(idx, 0))
         self.cmb_microphone.setEnabled(self.tgl_record_mic.isChecked())
 
     def _apply_video_probe_result(self, available: bool, encoder_info: str, device_names: list):
         if available:
-            self._ffmpeg_status_label.setText(f"✅ FFmpeg: Hazır  |  Encoder: {encoder_info}")
+            self._ffmpeg_status_label.setText(L('✅ FFmpeg: Hazır  |  Encoder: {0}').format(encoder_info))
             self._ffmpeg_status_label.setStyleSheet("color: #27ae60; font-weight: bold; padding: 6px; background: rgba(39,174,96,0.1); border-radius: 4px;")
         else:
-            self._ffmpeg_status_label.setText("⚠️ FFmpeg bulunamadı! Video kayıt çalışmayacak.\nİndirin: https://www.gyan.dev/ffmpeg/builds/")
+            self._ffmpeg_status_label.setText(L("⚠️ FFmpeg bulunamadı! Video kayıt çalışmayacak.\nİndirin: https://www.gyan.dev/ffmpeg/builds/"))
             self._ffmpeg_status_label.setStyleSheet("color: #e74c3c; font-weight: bold; padding: 6px; background: rgba(231,76,60,0.1); border-radius: 4px;")
             self._ffmpeg_status_label.setWordWrap(True)
             self._ffmpeg_status_label.setOpenExternalLinks(True)
@@ -1925,7 +1930,7 @@ class SettingsDialog(QDialog):
 
     def _apply_video_probe_failure(self, error: str):
         print(f"[VIDEO] FFmpeg probe hatası: {error}")
-        self._ffmpeg_status_label.setText("⚠️ FFmpeg durumu kontrol edilemedi")
+        self._ffmpeg_status_label.setText(L("⚠️ FFmpeg durumu kontrol edilemedi"))
         self._ffmpeg_status_label.setStyleSheet("color: #888; padding: 6px;")
         self._reload_microphone_devices([])
         self._video_probe_thread = None
@@ -1952,7 +1957,7 @@ class SettingsDialog(QDialog):
         """Tesseract.exe dosyasını seç"""
         file, _ = QFileDialog.getOpenFileName(
             self,
-            "Tesseract.exe dosyasını seç",
+            L("Tesseract.exe dosyasını seç"),
             self.txt_tesseract_path.text() or "C:/Program Files/Tesseract-OCR",
             "Executable Files (*.exe)"
         )
@@ -1964,7 +1969,7 @@ class SettingsDialog(QDialog):
         current_path = self.txt_video_save_path.text() or str(Path.home() / "Videos" / "ClipStack")
         path = QFileDialog.getExistingDirectory(
             self,
-            "Video Kaydetme Klasörünü Seç",
+            L("Video Kaydetme Klasörünü Seç"),
             current_path
         )
         if path:
@@ -1978,8 +1983,8 @@ class SettingsDialog(QDialog):
         
         if not totp.is_available():
             self.btn_totp_setup.setEnabled(False)
-            self.btn_totp_setup.setText("Kullanılamıyor")
-            self.btn_totp_setup.setToolTip("2FA bileşenleri bu kurulumda bulunamadı.")
+            self.btn_totp_setup.setText(L("Kullanılamıyor"))
+            self.btn_totp_setup.setToolTip(L("2FA bileşenleri bu kurulumda bulunamadı."))
             return
         
         if totp.is_enabled():
@@ -1991,7 +1996,7 @@ class SettingsDialog(QDialog):
             self.tgl_totp_for_sensitive.setEnabled(True)
         else:
             self.btn_totp_setup.setEnabled(True)
-            self.btn_totp_setup.setText("2FA kur")
+            self.btn_totp_setup.setText(L("2FA kur"))
             self.btn_totp_setup.setToolTip("")
             self.btn_totp_setup.show()
             self.btn_totp_remove.hide()
@@ -2014,21 +2019,21 @@ class SettingsDialog(QDialog):
         from .totp_dialog import TOTPVerifyDialog
         
         # Önce doğrulama iste
-        verify_dialog = TOTPVerifyDialog(self.settings, self, "2FA Kaldırma Onayı")
+        verify_dialog = TOTPVerifyDialog(self.settings, self, L("2FA Kaldırma Onayı"))
         if verify_dialog.exec() and verify_dialog.is_verified():
             totp = TOTPManager(self.settings)
             if totp.disable():
                 QMessageBox.information(
                     self,
-                    "Başarılı",
-                    "✅ İki faktörlü doğrulama kaldırıldı."
+                    L("Başarılı"),
+                    L("✅ İki faktörlü doğrulama kaldırıldı.")
                 )
                 self._check_totp_status()
             else:
                 QMessageBox.warning(
                     self,
-                    "Hata",
-                    "❌ 2FA kaldırılamadı."
+                    L("Hata"),
+                    L("❌ 2FA kaldırılamadı.")
                 )
     
     def _test_totp(self):
@@ -2039,8 +2044,8 @@ class SettingsDialog(QDialog):
         if dialog.exec() and dialog.is_verified():
             QMessageBox.information(
                 self,
-                "Başarılı",
-                "✅ Doğrulama başarılı!"
+                L("Başarılı"),
+                L("✅ Doğrulama başarılı!")
             )
 
     def _on_sound_select(self, idx: int):
@@ -2065,7 +2070,7 @@ class SettingsDialog(QDialog):
                 self.cmb_sound.removeItem(custom_idx)
                 
                 # Özel sesi ekle
-                self.cmb_sound.addItem(f"⭐ Özel: {Path(file).name}", file)
+                self.cmb_sound.addItem(L('⭐ Özel: {0}').format(Path(file).name), file)
                 # "__custom__" seçeneğini tekrar ekle
                 self.cmb_sound.addItem(self._tr("settings.reminders.sound_custom", "➕ Özel Ses Seç..."), "__custom__")
                 
@@ -2097,7 +2102,7 @@ class SettingsDialog(QDialog):
         from .reminder_notification import ReminderNotificationDialog
 
         dlg = ReminderNotificationDialog(
-            {"id": 0, "title": "Örnek hatırlatma", "description": "Konum ve animasyon böyle görünecek."},
+            {"id": 0, "title": L("Örnek hatırlatma"), "description": L("Konum ve animasyon böyle görünecek.")},
             self.settings,
             position=self.cmb_popup_position.currentData(),
             animation=self.cmb_popup_animation.currentData(),
@@ -2151,8 +2156,8 @@ class SettingsDialog(QDialog):
                 print("[SETTINGS TEST] UYARI: Özel ses seçilmemiş!")
                 QMessageBox.information(
                     self,
-                    "Bilgi",
-                    "Lütfen önce bir ses dosyası seçin."
+                    L("Bilgi"),
+                    L("Lütfen önce bir ses dosyası seçin.")
                 )
             else:
                 # Özel ses dosyası
@@ -2238,9 +2243,10 @@ class SettingsDialog(QDialog):
             v = i18n.t(key)
         except Exception:
             v = ""
-        return v if v and v != key else fallback
+        return v if v and v != key else L(fallback)
 
     def refresh_texts(self):
+        i18n.retranslate(self)
         self.setWindowTitle(self._tr("settings.title", "Ayarlar"))
         self.lbl_settings_title.setText(self._tr("settings.title", "Ayarlar"))
         self.lbl_settings_subtitle.setText(
@@ -2342,8 +2348,11 @@ class SettingsDialog(QDialog):
             "A powerful clipboard manager for text, images, files, snippets, reminders, lists, and drawings. "
             "Includes OCR, screen tools, sensitive-data protection, encryption, and Windows Hello support."))
         self.lbl_update_title.setText(self._tr("about.updates", "Sürüm ve güncellemeler"))
+        if is_packaged():
+            self.lbl_update_status.setText(self._tr("store.updates", "Updates are managed by Microsoft Store."))
         self.btn_check_update.setText(self._tr("about.check_updates", "Güncellemeleri kontrol et"))
         self.btn_site.setText(self._tr("about.website", "Website"))
+        self.btn_privacy.setText(self._tr("about.privacy", "Privacy policy"))
         self.btn_pat.setText(self._tr("about.patreon", "Patreon"))
         self.btn_coffee.setText(self._tr("about.support", "Destek ol"))
 
@@ -2382,11 +2391,11 @@ class SettingsDialog(QDialog):
         columns = 4
         items = list(THEMES)
         for i, (key, label) in enumerate(items):
-            tile = self._make_theme_card(key, label)
+            tile = self._make_theme_card(key, L(label))
             tile.clicked.connect(lambda _=False, k=key: self._select_theme_key(k))
             self._theme_cards[key] = tile
             grid.addWidget(tile, i // columns, i % columns)
-        more = ThemeTile("Daha fazla tema", more_themes_pixmap("#9A9A9A", ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H))
+        more = ThemeTile(L("Daha fazla tema"), more_themes_pixmap("#9A9A9A", ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H))
         more.set_colors(*self._theme_tile_colors())
         more.clicked.connect(self._open_more_themes)
         self._theme_more_card = more
@@ -2417,11 +2426,11 @@ class SettingsDialog(QDialog):
         more.setChecked(extra is not None)
         size = (ThemeTile.PREVIEW_W, ThemeTile.PREVIEW_H)
         if extra is not None:
-            more.set_preview(theme_preview_pixmap(current, *size), extra.name)
-            more.setToolTip(f"{extra.name} · daha fazla tema için tıkla")
+            more.set_preview(theme_preview_pixmap(current, *size), L(extra.name))
+            more.setToolTip(L('{0} · daha fazla tema için tıkla').format(L(extra.name)))
         else:
             more.set_preview(more_themes_pixmap(self._settings_palette.get("secondary", "#C7C8CF"), *size),
-                             "Daha fazla tema")
+                             L("Daha fazla tema"))
 
     def _open_more_themes(self):
         from PySide6.QtWidgets import QGridLayout, QScrollArea, QFrame
@@ -2431,8 +2440,8 @@ class SettingsDialog(QDialog):
         self._sync_theme_cards()  # tıklama kartı geçici olarak işaretlemesin
         dlg = CardDialog(
             self,
-            title="Daha Fazla Tema",
-            subtitle=f"{len(EXTRA_THEMES)} tema · seçince ayarlar penceresinde önizlenir",
+            title=L("Daha Fazla Tema"),
+            subtitle=L('{0} tema · seçince ayarlar penceresinde önizlenir').format(len(EXTRA_THEMES)),
             icon="palette",
             size=(780, 600),
             min_size=(600, 420),
@@ -2447,14 +2456,14 @@ class SettingsDialog(QDialog):
         col.setContentsMargins(0, 0, 8, 0)
         col.setSpacing(8)
         current = str(self.cmb_theme.currentData() or "")
-        for title, dark in (("Koyu temalar", True), ("Açık temalar", False)):
+        for title, dark in ((L("Koyu temalar"), True), (L("Açık temalar"), False)):
             col.addWidget(dlg.field_label(title.upper()))
             grid = QGridLayout()
             grid.setHorizontalSpacing(8)
             grid.setVerticalSpacing(8)
             presets = [p for p in EXTRA_THEMES if p.dark == dark]
             for i, preset in enumerate(presets):
-                card = self._make_theme_card(preset.key, preset.name)
+                card = self._make_theme_card(preset.key, L(preset.name))
                 card.setChecked(preset.key == current)
                 card.clicked.connect(lambda _=False, k=preset.key: (self._select_theme_key(k), dlg.accept()))
                 grid.addWidget(card, i // 4, i % 4)
@@ -2578,7 +2587,7 @@ class SettingsDialog(QDialog):
         from .bulk_delete_dialog import BulkDeleteDialog
 
         if self.storage is None:
-            QMessageBox.warning(self, "Toplu silme", "Depolama bağlantısı yok.")
+            QMessageBox.warning(self, L("Toplu silme"), L("Depolama bağlantısı yok."))
             return
 
         def do_delete(targets: list):
@@ -2611,9 +2620,9 @@ class SettingsDialog(QDialog):
                             except Exception:
                                 pass
                 self._bulk_deleted = True
-                QMessageBox.information(self, "Toplu silme", "Seçilen içerikler silindi.")
+                QMessageBox.information(self, L("Toplu silme"), L("Seçilen içerikler silindi."))
             except Exception as e:
-                QMessageBox.critical(self, "Hata", f"Silme sırasında hata: {e}")
+                QMessageBox.critical(self, L("Hata"), L('Silme sırasında hata: {0}').format(e))
 
         dlg = BulkDeleteDialog(self, on_delete=do_delete)
         dlg.exec()
@@ -2624,34 +2633,34 @@ class SettingsDialog(QDialog):
         if requested_encryption != previous_encryption:
             from ..utils_crypto import hash_password, verify_password
 
-            prompt = "Yeni veri şifresi:" if requested_encryption else "Mevcut veri şifresi:"
-            password, ok = QInputDialog.getText(self, "Veri Şifreleme", prompt, QLineEdit.Password)
+            prompt = L("Yeni veri şifresi:") if requested_encryption else L("Mevcut veri şifresi:")
+            password, ok = QInputDialog.getText(self, L("Veri Şifreleme"), prompt, QLineEdit.Password)
             if not ok or not password:
                 self.tgl_encrypt.setChecked(previous_encryption)
                 return False
 
             if requested_encryption:
                 confirm, confirmed = QInputDialog.getText(
-                    self, "Veri Şifreleme", "Yeni veri şifresini tekrar girin:", QLineEdit.Password
+                    self, L("Veri Şifreleme"), L("Yeni veri şifresini tekrar girin:"), QLineEdit.Password
                 )
                 if not confirmed or password != confirm:
-                    QMessageBox.warning(self, "Şifreleme", "Parolalar eşleşmedi.")
+                    QMessageBox.warning(self, L("Şifreleme"), L("Parolalar eşleşmedi."))
                     self.tgl_encrypt.setChecked(False)
                     return False
             else:
                 stored_hash = str(self.settings.get("encryption_password_hash", "") or "")
                 valid = verify_password(password, stored_hash) if stored_hash else self.storage.verify_encryption_password(password)
                 if not valid:
-                    QMessageBox.warning(self, "Şifreleme", "Veri şifresi yanlış.")
+                    QMessageBox.warning(self, L("Şifreleme"), L("Veri şifresi yanlış."))
                     self.tgl_encrypt.setChecked(True)
                     return False
 
             try:
                 if self.storage is None:
-                    raise RuntimeError("Depolama bağlantısı bulunamadı.")
+                    raise RuntimeError(L("Depolama bağlantısı bulunamadı."))
                 self.storage.migrate_encryption(password, requested_encryption)
             except Exception as exc:
-                QMessageBox.critical(self, "Şifreleme", f"Mevcut veriler dönüştürülemedi:\n{exc}")
+                QMessageBox.critical(self, L("Şifreleme"), L('Mevcut veriler dönüştürülemedi:\n{0}').format(exc))
                 self.tgl_encrypt.setChecked(previous_encryption)
                 return False
 
@@ -2717,7 +2726,7 @@ class SettingsDialog(QDialog):
             self.settings.set("excluded_apps", self.txt_excluded_apps.text().strip())
             self.settings.set("windows_hello_enabled", False)
             self.settings.set("biometric_lock_on_startup", False)
-            self.settings.set("biometric_lock_timeout", 0)
+            self.settings.set("biometric_lock_timeout", int(self.spn_bio_timeout.value()))
         except Exception:
             pass
         
@@ -2807,6 +2816,9 @@ class SettingsDialog(QDialog):
         """Tüm verileri JSON dosyasına aktar"""
         import json
         from datetime import datetime
+
+        if not self._confirm_plain_backup(L("Şifresiz kaydet")):
+            return
         
         file_path, _ = QFileDialog.getSaveFileName(
             self,
@@ -2931,16 +2943,31 @@ class SettingsDialog(QDialog):
             QMessageBox.information(
                 self,
                 self._tr("settings.sync.export_success", "Dışa Aktarma Başarılı"),
-                f"✅ {total_items} öğe başarıyla dışa aktarıldı!\n\n📁 {file_path}"
+                L('✅ {0} öğe başarıyla dışa aktarıldı!\n\n📁 {1}').format(total_items, file_path)
             )
             
         except Exception as e:
             QMessageBox.critical(
                 self,
                 self._tr("settings.sync.export_error", "Dışa Aktarma Hatası"),
-                f"❌ Dışa aktarma başarısız:\n{str(e)}"
+                L('❌ Dışa aktarma başarısız:\n{0}').format(str(e))
             )
     
+    def _confirm_plain_backup(self, action_text: str) -> bool:
+        """Veri şifrelemesi kapalıyken yedek düz metindir; önce açıkça sor."""
+        if self.settings.get("encrypt_data", False) and self.settings.get("encryption_key"):
+            return True
+        mb = QMessageBox(self)
+        mb.setIcon(QMessageBox.Warning)
+        mb.setWindowTitle(L("Yedek şifrelenmeyecek"))
+        mb.setText(L("Veri şifrelemesi kapalı olduğu için yedek düz metin olarak kaydedilir. Dosyayı açan herkes pano geçmişinizi ve notlarınızı okuyabilir."))
+        mb.setInformativeText(L("Şifreli yedek için önce Güvenlik bölümünden veri şifrelemesini açın."))
+        btn_go = mb.addButton(action_text, QMessageBox.AcceptRole)
+        btn_cancel = mb.addButton(L("İptal"), QMessageBox.RejectRole)
+        mb.setDefaultButton(btn_cancel)
+        mb.exec()
+        return mb.clickedButton() is btn_go
+
     def _import_from_json(self):
         """JSON dosyasından verileri içe aktar"""
         import json
@@ -2971,7 +2998,7 @@ class SettingsDialog(QDialog):
         try:
             from ..backup_crypto import MAX_BACKUP_BYTES, deserialize_backup
             if Path(file_path).stat().st_size > MAX_BACKUP_BYTES:
-                raise ValueError("Yedek dosyası izin verilen boyutu aşıyor.")
+                raise ValueError(L("Yedek dosyası izin verilen boyutu aşıyor."))
             with open(file_path, 'r', encoding='utf-8') as f:
                 raw_backup = f.read(MAX_BACKUP_BYTES + 1)
             backup_password = self.settings.get("encryption_key") if self.settings.get("encrypt_data", False) else None
@@ -3032,7 +3059,7 @@ class SettingsDialog(QDialog):
             for rem in import_data.get("reminders", []):
                 try:
                     storage.add_reminder(
-                        title=rem.get("title", "İçe Aktarılan Hatırlatıcı"),
+                        title=rem.get("title", L("İçe Aktarılan Hatırlatıcı")),
                         description=rem.get("description", ""),
                         reminder_time=rem.get("reminder_time"),
                         repeat_type=rem.get("repeat", "none")
@@ -3045,7 +3072,7 @@ class SettingsDialog(QDialog):
             for snip in import_data.get("snippets", []):
                 try:
                     storage.add_snippet(
-                        title=snip.get("title", "İçe Aktarılan Snippet"),
+                        title=snip.get("title", L("İçe Aktarılan Snippet")),
                         code=snip.get("content", ""),
                         language=snip.get("language", "text"),
                         tags=snip.get("tags", "")
@@ -3059,7 +3086,7 @@ class SettingsDialog(QDialog):
                 try:
                     storage.add_todo(
                         list_id=1,  # Varsayılan liste
-                        content=todo.get("title", "") or todo.get("content", "İçe Aktarılan Görev")
+                        content=todo.get("title", "") or todo.get("content", L("İçe Aktarılan Görev"))
                     )
                     imported_counts["todos"] += 1
                 except:
@@ -3070,7 +3097,7 @@ class SettingsDialog(QDialog):
                 try:
                     storage.add_drawing(
                         image_data=drawing.get("image_data", ""),
-                        title=drawing.get("title", "İçe Aktarılan Çizim")
+                        title=drawing.get("title", L("İçe Aktarılan Çizim"))
                     )
                     imported_counts["drawings"] += 1
                 except:
@@ -3081,26 +3108,20 @@ class SettingsDialog(QDialog):
             QMessageBox.information(
                 self,
                 self._tr("settings.sync.import_success", "İçe Aktarma Başarılı"),
-                f"✅ Toplam {total} öğe başarıyla içe aktarıldı!\n\n"
-                f"📋 Klipler: {imported_counts['clips']}\n"
-                f"📝 Notlar: {imported_counts['notes']}\n"
-                f"⏰ Hatırlatıcılar: {imported_counts['reminders']}\n"
-                f"💻 Snippetlar: {imported_counts['snippets']}\n"
-                f"✅ Görevler: {imported_counts['todos']}\n"
-                f"🎨 Çizimler: {imported_counts['drawings']}"
+                L('✅ Toplam {0} öğe başarıyla içe aktarıldı!\n\n📋 Klipler: {1}\n📝 Notlar: {2}\n⏰ Hatırlatıcılar: {3}\n💻 Snippetlar: {4}\n✅ Görevler: {5}\n🎨 Çizimler: {6}').format(total, imported_counts['clips'], imported_counts['notes'], imported_counts['reminders'], imported_counts['snippets'], imported_counts['todos'], imported_counts['drawings'])
             )
             
         except json.JSONDecodeError:
             QMessageBox.critical(
                 self,
                 self._tr("settings.sync.import_error", "İçe Aktarma Hatası"),
-                "❌ Geçersiz JSON dosyası!"
+                L("❌ Geçersiz JSON dosyası!")
             )
         except Exception as e:
             QMessageBox.critical(
                 self,
                 self._tr("settings.sync.import_error", "İçe Aktarma Hatası"),
-                f"❌ İçe aktarma başarısız:\n{str(e)}"
+                L('❌ İçe aktarma başarısız:\n{0}').format(str(e))
             )
     
     def _connect_google_drive(self):
@@ -3122,18 +3143,18 @@ class SettingsDialog(QDialog):
             if reply == QMessageBox.Yes:
                 success, msg = sync.disconnect()
                 if success:
-                    QMessageBox.information(self, "Başarılı", "✅ Bağlantı kesildi")
+                    QMessageBox.information(self, L("Başarılı"), L("✅ Bağlantı kesildi"))
                 else:
-                    QMessageBox.warning(self, "Hata", f"❌ {msg}")
+                    QMessageBox.warning(self, L("Hata"), f"❌ {msg}")
         else:
             # Bağlan
             if not sync.is_available():
                 QMessageBox.warning(
                     self,
                     self._tr("settings.sync.gdrive_not_available", "Eksik Kütüphane"),
-                    "Google Drive entegrasyonu için aşağıdaki kütüphaneler gerekli:\n\n"
+                    L("Google Drive entegrasyonu için aşağıdaki kütüphaneler gerekli:\n\n"
                     "pip install google-auth-oauthlib google-api-python-client\n\n"
-                    "Şimdilik JSON dışa/içe aktarma özelliklerini kullanabilirsiniz."
+                    "Şimdilik JSON dışa/içe aktarma özelliklerini kullanabilirsiniz.")
                 )
                 return
             
@@ -3222,8 +3243,11 @@ class SettingsDialog(QDialog):
             QMessageBox.warning(
                 self,
                 self._tr("settings.sync.not_connected", "Bağlı Değil"),
-                "Önce Google Drive'a bağlanmalısınız."
+                L("Önce Google Drive'a bağlanmalısınız.")
             )
+            return
+
+        if not self._confirm_plain_backup(L("Google Drive'a yükle")):
             return
         
         try:
@@ -3287,7 +3311,7 @@ class SettingsDialog(QDialog):
                 QMessageBox.information(
                     self,
                     self._tr("settings.sync.sync_success", "Senkronizasyon Başarılı"),
-                    f"✅ Veriler Google Drive'a yedeklendi!\n\nDosya ID: {result}"
+                    L("✅ Veriler Google Drive'a yedeklendi!\n\nDosya ID: {0}").format(result)
                 )
             else:
                 QMessageBox.warning(
@@ -3300,32 +3324,34 @@ class SettingsDialog(QDialog):
             QMessageBox.critical(
                 self,
                 self._tr("settings.sync.sync_error", "Senkronizasyon Hatası"),
-                f"❌ Senkronizasyon başarısız:\n{str(e)}"
+                L('❌ Senkronizasyon başarısız:\n{0}').format(str(e))
             )
 
     def _check_for_updates(self):
         """GitHub'dan güncelleme kontrolü yap"""
+        if is_packaged():
+            return
         from ..updater import Updater, show_update_dialog
         
         self.btn_check_update.setEnabled(False)
-        self.lbl_update_status.setText("⏳ Kontrol ediliyor...")
+        self.lbl_update_status.setText(L("⏳ Kontrol ediliyor..."))
         
         self._updater = Updater(self.settings, self)
         
         def on_update_available(update_info):
             self.btn_check_update.setEnabled(True)
-            self.lbl_update_status.setText(f"✅ v{update_info['version']} mevcut!")
+            self.lbl_update_status.setText(L('✅ v{0} mevcut!').format(update_info['version']))
             self.lbl_update_status.setStyleSheet("color: #4CAF50; font-weight: bold;")
             show_update_dialog(self, update_info, self._updater)
         
         def on_no_update():
             self.btn_check_update.setEnabled(True)
-            self.lbl_update_status.setText("✓ Güncel")
+            self.lbl_update_status.setText(L("✓ Güncel"))
             self.lbl_update_status.setStyleSheet("color: #4CAF50;")
         
         def on_check_failed(error):
             self.btn_check_update.setEnabled(True)
-            self.lbl_update_status.setText("❌ Kontrol başarısız")
+            self.lbl_update_status.setText(L("❌ Kontrol başarısız"))
             self.lbl_update_status.setStyleSheet("color: #f44336;")
             print(f"[UPDATE] Kontrol hatası: {error}")
         

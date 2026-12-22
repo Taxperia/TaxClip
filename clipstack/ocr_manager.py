@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 from io import BytesIO
+from .i18n import L
 
 try:
     import pytesseract  # type: ignore
@@ -278,23 +279,23 @@ class OCRManager:
             return "Tesseract OCR"
         if self._check_win_ocr():
             return "Windows OCR"
-        return "Yok"
+        return L("Yok")
     
     def get_install_message(self) -> str:
         """OCR kurulum talimatı mesajı"""
         if self._check_win_ocr():
             return (
-                "Windows yerleşik OCR kullanılabilir.\n"
+                L("Windows yerleşik OCR kullanılabilir.\n"
                 "Daha iyi sonuçlar için Tesseract OCR'yi de yükleyebilirsiniz:\n\n"
-                "https://github.com/UB-Mannheim/tesseract/wiki"
+                "https://github.com/UB-Mannheim/tesseract/wiki")
             )
         
         return (
-            "OCR (Optik Karakter Tanıma) özelliğini kullanmak için:\n\n"
+            L("OCR (Optik Karakter Tanıma) özelliğini kullanmak için:\n\n"
             "Seçenek 1: Windows 10/11'de yerleşik OCR\n"
             "  Ayarlar > Zaman ve Dil > Dil'den Türkçe ekleyin.\n\n"
             "Seçenek 2: Tesseract OCR\n"
             "  1. https://github.com/UB-Mannheim/tesseract/wiki adresinden indirin\n"
             "  2. Kurulumda Türkçe dil paketini seçin\n"
-            "  3. Uygulamayı yeniden başlatın"
+            "  3. Uygulamayı yeniden başlatın")
         )

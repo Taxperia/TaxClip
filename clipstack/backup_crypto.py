@@ -4,6 +4,7 @@ import json
 from typing import Any
 
 from .utils_crypto import decrypt_aes256, encrypt_aes256
+from .i18n import L
 
 
 BACKUP_FORMAT = "taxclip-backup"
@@ -14,16 +15,16 @@ _COLLECTION_KEYS = ("clips", "notes", "reminders", "snippets", "todos", "drawing
 
 def validate_backup(data: Any) -> dict:
     if not isinstance(data, dict):
-        raise ValueError("Yedek kök değeri nesne olmalıdır.")
+        raise ValueError(L("Yedek kök değeri nesne olmalıdır."))
     version = str(data.get("version", ""))
     if version not in {"1.0", "2", "2.0"}:
-        raise ValueError("Desteklenmeyen yedek sürümü.")
+        raise ValueError(L("Desteklenmeyen yedek sürümü."))
     for key in _COLLECTION_KEYS:
         value = data.get(key, [])
         if not isinstance(value, list):
-            raise ValueError(f"Geçersiz yedek alanı: {key}")
+            raise ValueError(L('Geçersiz yedek alanı: {0}').format(key))
         if len(value) > 100_000:
-            raise ValueError(f"Yedek alanı çok fazla kayıt içeriyor: {key}")
+            raise ValueError(L('Yedek alanı çok fazla kayıt içeriyor: {0}').format(key))
     return data
 
 
@@ -43,15 +44,15 @@ def serialize_backup(data: dict, password: str | None = None) -> str:
 
 def deserialize_backup(content: str, password: str | None = None) -> dict:
     if len(content.encode("utf-8")) > MAX_BACKUP_BYTES:
-        raise ValueError("Yedek dosyası izin verilen boyutu aşıyor.")
+        raise ValueError(L("Yedek dosyası izin verilen boyutu aşıyor."))
     parsed = json.loads(content)
     if isinstance(parsed, dict) and parsed.get("format") == BACKUP_FORMAT:
         if parsed.get("version") != BACKUP_VERSION or parsed.get("encrypted") is not True:
-            raise ValueError("Desteklenmeyen şifreli yedek biçimi.")
+            raise ValueError(L("Desteklenmeyen şifreli yedek biçimi."))
         if not password:
-            raise ValueError("Bu yedek şifreli; veri şifresi gerekli.")
+            raise ValueError(L("Bu yedek şifreli; veri şifresi gerekli."))
         payload = parsed.get("payload")
         if not isinstance(payload, str):
-            raise ValueError("Şifreli yedek verisi eksik.")
+            raise ValueError(L("Şifreli yedek verisi eksik."))
         parsed = json.loads(decrypt_aes256(payload, password))
     return validate_backup(parsed)

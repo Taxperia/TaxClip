@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ from typing import Optional
 import winreg
 
 from .utils import resource_path
+from .windows_package import STARTUP_TASK_ID, is_packaged
 
 APP_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APP_NAME = "TaxClip"
@@ -203,8 +205,22 @@ def _resolve_command() -> tuple[Path, str, Path]:
     arguments = f'"{script_path}"'
     return target, arguments, script_path.parent
 
+async def _packaged_startup_state(enable: bool | None = None) -> bool:
+    from winrt.windows.applicationmodel import StartupTask, StartupTaskState
+    task = await StartupTask.get_async(STARTUP_TASK_ID)
+    if enable is True and task.state == StartupTaskState.DISABLED:
+        await task.request_enable_async()
+    elif enable is False and task.state == StartupTaskState.ENABLED:
+        task.disable()
+    return task.state in (StartupTaskState.ENABLED, StartupTaskState.ENABLED_BY_POLICY)
+
+
 def set_launch_at_startup(enable: bool):
     if not sys.platform.startswith("win"):
+        return
+
+    if is_packaged():
+        asyncio.run(_packaged_startup_state(enable))
         return
 
     target, arguments, working_dir = _resolve_command()
@@ -224,6 +240,8 @@ def set_launch_at_startup(enable: bool):
 
 
 def is_launch_at_startup() -> bool:
+    if is_packaged():
+        return asyncio.run(_packaged_startup_state())
     if _shortcut_path().exists():
         return True
     return bool(_get_existing_run_value())

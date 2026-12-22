@@ -34,11 +34,13 @@
 }
 #SidebarNavText { background: transparent; border: none; }
 #AppSidebar QLabel#SidebarCountBadge {
-    background: rgba(127, 127, 127, 0.16);
+    background: rgba(127, 127, 127, 0.22);
     border: none;
-    border-radius: 8px;
+    border-radius: 9px;
     padding: 2px 7px;
-    font-size: 10px;
+    font-family: "Bahnschrift", "Segoe UI Semibold", "Segoe UI";
+    font-size: 13px;
+    font-weight: 600;
     min-width: 22px;
 }
 #SidebarSectionHeader {

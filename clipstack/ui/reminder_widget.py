@@ -1,13 +1,13 @@
 from __future__ import annotations
 from datetime import datetime, timedelta
 from PySide6.QtCore import Qt, Signal, QSize, QTimer, QLocale
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor, QIcon, QPainter
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
     QToolButton, QFrame, QSizePolicy
 )
 from ..ui.widgets.toggle_switch import ToggleSwitch
-from ..i18n import i18n
+from ..i18n import i18n, L
 from .card_common import readable_on_window, solid_pixmap, theme_text_color
 
 ACCENT = "#fafafa"
@@ -20,7 +20,7 @@ def _tr(key: str, fallback: str) -> str:
         v = i18n.t(key)
     except Exception:
         v = ""
-    return v if v and v != key else fallback
+    return v if v and v != key else L(fallback)
 
 
 def reminder_locale() -> QLocale:
@@ -87,8 +87,31 @@ class _Chip(QFrame):
             self.style().polish(self)
 
 
+class _ElidedLabel(QLabel):
+    """Tek satır; sığmayan metin sonunda … ile kısalır, tamamı ipucunda kalır."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setTextFormat(Qt.PlainText)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+
+    def set_full_text(self, text: str):
+        self.setText(" ".join((text or "").split()))
+        self.setToolTip(text if len(text or "") > 24 else "")
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setPen(self.palette().color(self.foregroundRole()))
+        p.setFont(self.font())
+        rect = self.contentsRect()
+        p.drawText(rect, Qt.AlignVCenter | Qt.AlignLeft,
+                   self.fontMetrics().elidedText(self.text(), Qt.ElideRight, rect.width()))
+
+
 class ReminderWidget(QWidget):
     """Hatırlatma kartı — pano kartlarıyla aynı yumuşak yüzey dili."""
+
+    CARD_H = 82  # 2x6 sayfa varsayılan pencereye kaydırmadan sığar
 
     on_edit_requested = Signal(int)
     on_delete_requested = Signal(int)
@@ -102,37 +125,35 @@ class ReminderWidget(QWidget):
 
         self.setObjectName("ReminderCard")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setMinimumHeight(72)
+        self.setFixedHeight(self.CARD_H)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
         main = QHBoxLayout(self)
-        main.setContentsMargins(14, 12, 12, 12)
-        main.setSpacing(12)
+        main.setContentsMargins(12, 9, 10, 9)
+        main.setSpacing(10)
 
         self.badge = QFrame()
         self.badge.setObjectName("ReminderBadge")
         self.badge.setAttribute(Qt.WA_StyledBackground, True)
-        self.badge.setFixedSize(36, 36)
+        self.badge.setFixedSize(34, 34)
         badge_lay = QHBoxLayout(self.badge)
         badge_lay.setContentsMargins(0, 0, 0, 0)
         self.badge_icon = QLabel()
         self.badge_icon.setAlignment(Qt.AlignCenter)
         badge_lay.addWidget(self.badge_icon)
-        main.addWidget(self.badge, 0, Qt.AlignTop)
+        main.addWidget(self.badge, 0, Qt.AlignVCenter)
 
         text_col = QVBoxLayout()
         text_col.setContentsMargins(0, 0, 0, 0)
-        text_col.setSpacing(4)
+        text_col.setSpacing(2)
+        text_col.addStretch(1)
 
-        self.lbl_title = QLabel()
+        self.lbl_title = _ElidedLabel()
         self.lbl_title.setObjectName("ReminderTitle")
-        self.lbl_title.setTextFormat(Qt.PlainText)
         text_col.addWidget(self.lbl_title)
 
-        self.lbl_description = QLabel()
+        self.lbl_description = _ElidedLabel()
         self.lbl_description.setObjectName("ReminderDescription")
-        self.lbl_description.setTextFormat(Qt.PlainText)
-        self.lbl_description.setWordWrap(True)
         text_col.addWidget(self.lbl_description)
 
         meta = QHBoxLayout()
@@ -144,6 +165,7 @@ class ReminderWidget(QWidget):
         meta.addWidget(self.chip_repeat)
         meta.addStretch(1)
         text_col.addLayout(meta)
+        text_col.addStretch(1)
 
         main.addLayout(text_col, 1)
 
@@ -156,13 +178,17 @@ class ReminderWidget(QWidget):
         self.switch.onToggled(self._on_switch_toggled)
         self.switch.setToolTip(self._tr("reminder.active", "Aktif/Pasif"))
 
-        actions = QHBoxLayout()
+        # Dar sütunda metne yer kalsın: anahtar üstte, düğmeler altında
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.setSpacing(2)
+        buttons.addWidget(self.btn_edit)
+        buttons.addWidget(self.btn_delete)
+        actions = QVBoxLayout()
         actions.setContentsMargins(0, 0, 0, 0)
-        actions.setSpacing(4)
-        actions.addWidget(self.btn_edit)
-        actions.addWidget(self.btn_delete)
-        actions.addSpacing(6)
-        actions.addWidget(self.switch)
+        actions.setSpacing(6)
+        actions.addWidget(self.switch, 0, Qt.AlignRight)
+        actions.addLayout(buttons)
         main.addLayout(actions)
         main.setAlignment(actions, Qt.AlignVCenter)
 
@@ -176,7 +202,7 @@ class ReminderWidget(QWidget):
     def _action_button(self, name: str, tip: str) -> QToolButton:
         btn = QToolButton()
         btn.setObjectName(name)
-        btn.setFixedSize(30, 30)
+        btn.setFixedSize(28, 28)
         btn.setIconSize(QSize(16, 16))
         btn.setToolTip(tip)
         btn.setAutoRaise(True)
@@ -198,15 +224,12 @@ class ReminderWidget(QWidget):
 
     def _update_content(self):
         title = (self.reminder.get("title") or "").strip()
-        self.lbl_title.setText(title or self._tr("reminder.no_title", "Başlıksız"))
+        self.lbl_title.set_full_text(title or self._tr("reminder.no_title", "Başlıksız"))
 
         description = (self.reminder.get("description") or "").strip()
-        self.lbl_description.setText(description)
+        self.lbl_description.set_full_text(description)
         self.lbl_description.setVisible(bool(description))
         self.lbl_description.setStyleSheet(f"color: {theme_text_color(0.3).name()};")
-        if description:
-            fm = self.lbl_description.fontMetrics()
-            self.lbl_description.setMaximumHeight(fm.lineSpacing() * 2 + 2)
 
         repeat_labels = {
             "daily": self._tr("reminder.repeat.daily", "Günlük"),

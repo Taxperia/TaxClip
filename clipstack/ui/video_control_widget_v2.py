@@ -11,6 +11,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont
 
 from ..utils import icon_pixmap
+from ..i18n import L
 
 
 class VideoControlWidgetV2(QWidget):
@@ -69,7 +70,7 @@ class VideoControlWidgetV2(QWidget):
         # Screenshot butonu
         self.btn_screenshot = self._create_icon_button(
             "camera",
-            "Ekran Görüntüsü",
+            L("Ekran Görüntüsü"),
             "#00D9FF"  # Cyan - modern ve profesyonel
         )
         self.btn_screenshot.clicked.connect(self._take_screenshot)
@@ -78,7 +79,7 @@ class VideoControlWidgetV2(QWidget):
         # Kayıt butonu
         self.btn_record = self._create_icon_button(
             "record",
-            "Kayıt Başlat",
+            L("Kayıt Başlat"),
             "#FF3366"  # Parlak kırmızı - NVIDIA gibi
         )
         self.btn_record.clicked.connect(self._toggle_recording)
@@ -87,7 +88,7 @@ class VideoControlWidgetV2(QWidget):
         # Instant replay butonu
         self.btn_instant = self._create_icon_button(
             "replay",
-            "Instant Replay (arka planda son kısmı tutar)",
+            L("Instant Replay (arka planda son kısmı tutar)"),
             "#FFB800"  # Altın sarısı - dikkat çekici
         )
         self.btn_instant.setCheckable(True)
@@ -157,7 +158,7 @@ class VideoControlWidgetV2(QWidget):
             "active_icon": "assets/icons/video_stop.svg" if icon_name == "record" else icon_map.get(icon_name, "assets/icons/video_camera.svg"),
             "accent": color,
             "tooltip": tooltip,
-            "active_tooltip": "Kayıt Durdur" if icon_name == "record" else tooltip,
+            "active_tooltip": L("Kayıt Durdur") if icon_name == "record" else tooltip,
         }
         self._apply_button_visuals(btn, active=False)
         return btn
@@ -220,10 +221,10 @@ class VideoControlWidgetV2(QWidget):
 
     def _refresh_save_replay_text(self):
         secs = self._replay_seconds()
-        label = f"{secs // 60} dk" if secs % 60 == 0 else f"{secs} sn"
-        self.btn_save_replay.setText(f"Son {label} kaydet")
+        label = L('{0} dk').format(secs // 60) if secs % 60 == 0 else L('{0} sn').format(secs)
+        self.btn_save_replay.setText(L('Son {0} kaydet').format(label))
         hotkey = (self.settings.get("hotkey_instant_replay", "") if self.settings else "") or ""
-        tip = "Instant Replay arabelleğini video olarak kaydet"
+        tip = L("Instant Replay arabelleğini video olarak kaydet")
         self.btn_save_replay.setToolTip(f"{tip} ({hotkey})" if hotkey else tip)
 
     def _flash_status(self, text: str, ms: int = 3000):
@@ -260,11 +261,11 @@ class VideoControlWidgetV2(QWidget):
     
     def _on_screenshot_taken(self, filepath: str):
         """Screenshot alındı sinyali"""
-        self._flash_status(f"✅ Kaydedildi: {Path(filepath).name}")
+        self._flash_status(L('✅ Kaydedildi: {0}').format(Path(filepath).name))
     
     def _on_error(self, error_msg: str):
         """Hata oluştu sinyali"""
-        QMessageBox.critical(self, "Hata", error_msg)
+        QMessageBox.critical(self, L("Hata"), error_msg)
     
     def toggle_recording(self):
         """Kayıt başlat/durdur (kısayol tarafından da kullanılır)"""
@@ -281,7 +282,7 @@ class VideoControlWidgetV2(QWidget):
         self.recording_time = 0
         self._apply_button_visuals(self.btn_record, active=True)
         
-        self.status_lbl.setText("🔴 Kayıt ediliyor...")
+        self.status_lbl.setText(L("🔴 Kayıt ediliyor..."))
         self.timer_lbl.setText("00:00")
         self.recording_overlay.update_time("00:00")
         self.timer_lbl.show()
@@ -298,7 +299,7 @@ class VideoControlWidgetV2(QWidget):
         self._sync_overlay()
         self._update_watchdog()
         if filepath:
-            self._flash_status(f"✅ Kaydedildi: {Path(filepath).name}")
+            self._flash_status(L('✅ Kaydedildi: {0}').format(Path(filepath).name))
         else:
             self.status_lbl.setText("")
     
@@ -325,23 +326,23 @@ class VideoControlWidgetV2(QWidget):
             ok = bool(self.video_recorder.start_instant_replay_buffer())
             self._set_replay_ui(ok)
             if ok:
-                self._flash_status(f"🔄 Instant Replay aktif — son {self._replay_seconds()} sn tutuluyor")
+                self._flash_status(L('🔄 Instant Replay aktif — son {0} sn tutuluyor').format(self._replay_seconds()))
         else:
             self.video_recorder.stop_instant_replay_buffer()
             self._set_replay_ui(False)
-            self._flash_status("⏸️ Instant Replay kapatıldı", 2000)
+            self._flash_status(L("⏸️ Instant Replay kapatıldı"), 2000)
     
     def save_instant_replay(self) -> str:
         """Instant Replay'i kaydet (buton ve kısayol ile çağrılır)"""
         if not self.btn_instant.isChecked():
-            self._on_error("Instant Replay kapalı. Önce Video Kayıt sekmesinden Instant Replay'i açın.")
+            self._on_error(L("Instant Replay kapalı. Önce Video Kayıt sekmesinden Instant Replay'i açın."))
             return ""
-        self.status_lbl.setText("💾 Instant Replay kaydediliyor...")
+        self.status_lbl.setText(L("💾 Instant Replay kaydediliyor..."))
         self.status_lbl.repaint()
         return self.video_recorder.save_instant_replay() or ""
 
     def _on_replay_saved(self, filepath: str):
-        self._flash_status(f"✅ Replay kaydedildi: {Path(filepath).name}")
+        self._flash_status(L('✅ Replay kaydedildi: {0}').format(Path(filepath).name))
         self.replay_saved.emit(filepath)
     
     def reload_settings(self):

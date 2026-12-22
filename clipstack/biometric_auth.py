@@ -6,6 +6,7 @@ import sys
 import ctypes
 from ctypes import wintypes
 from typing import Optional, Tuple
+from .i18n import L
 
 # Windows Hello API sabitleri
 WINBIO_TYPE_FINGERPRINT = 0x00000008
@@ -40,8 +41,8 @@ class BiometricAuth:
         # fail-closed kalmalıdır.
         self.available = False
         self.error_message = (
-            "Windows Hello bu sürümde güvenli doğrulama sağlayamadığı için devre dışı. "
-            "TOTP veya veri şifreleme parolasını kullanın."
+            L("Windows Hello bu sürümde güvenli doğrulama sağlayamadığı için devre dışı. "
+            "TOTP veya veri şifreleme parolasını kullanın.")
         )
     
     def is_available(self) -> bool:

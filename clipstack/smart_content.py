@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 from typing import Optional
+from .i18n import L
 
 
 class ContentKind(str, Enum):
@@ -74,22 +75,22 @@ def hex_to_rgb(hex_color: str) -> tuple[int, int, int]:
 def analyze_text(text: str) -> SmartContent:
     raw = (text or "").strip()
     if not raw:
-        return SmartContent(ContentKind.PLAIN, "Boş", "", {})
+        return SmartContent(ContentKind.PLAIN, L("Boş"), "", {})
 
     if _URL_RE.match(raw):
-        return SmartContent(ContentKind.URL, "Bağlantı", _short(raw), {"url": raw})
+        return SmartContent(ContentKind.URL, L("Bağlantı"), _short(raw), {"url": raw})
 
     if _EMAIL_RE.match(raw):
-        return SmartContent(ContentKind.EMAIL, "E-posta", raw, {"email": raw})
+        return SmartContent(ContentKind.EMAIL, L("E-posta"), raw, {"email": raw})
 
     if _PHONE_RE.match(raw.replace(" ", "")):
-        return SmartContent(ContentKind.PHONE, "Telefon", raw, {"phone": raw})
+        return SmartContent(ContentKind.PHONE, L("Telefon"), raw, {"phone": raw})
 
     if _HEX_RE.match(raw):
         rgb = hex_to_rgb(raw)
         return SmartContent(
             ContentKind.HEX_COLOR,
-            f"Renk {raw.upper()}",
+            L('Renk {0}').format(raw.upper()),
             f"RGB({rgb[0]}, {rgb[1]}, {rgb[2]})",
             {"hex": raw, "rgb": rgb},
         )
@@ -115,7 +116,7 @@ def analyze_text(text: str) -> SmartContent:
         exists = False if _is_unc_path(raw) else p.exists()
         return SmartContent(
             ContentKind.FILE_PATH,
-            p.name or "Dosya yolu",
+            p.name or L("Dosya yolu"),
             str(p),
             {"path": str(p), "exists": exists, "is_dir": p.is_dir() if exists else False},
         )
@@ -129,12 +130,12 @@ def analyze_text(text: str) -> SmartContent:
             import base64
             data = base64.b64decode(b64.strip(), validate=False)
             if data[:8] == b"\x89PNG\r\n\x1a\n" or data[:3] == b"\xff\xd8\xff" or data[:6] in (b"GIF87a", b"GIF89a"):
-                return SmartContent(ContentKind.BASE64_IMAGE, "Base64 görsel", f"{len(data)} bayt", {"bytes": data})
+                return SmartContent(ContentKind.BASE64_IMAGE, L("Base64 görsel"), L('{0} bayt').format(len(data)), {"bytes": data})
             # metin gibi görünüyorsa
             try:
                 decoded = data.decode("utf-8")
                 if decoded.isprintable() or "\n" in decoded:
-                    return SmartContent(ContentKind.BASE64_TEXT, "Base64 metin", _short(decoded), {"text": decoded})
+                    return SmartContent(ContentKind.BASE64_TEXT, L("Base64 metin"), _short(decoded), {"text": decoded})
             except Exception:
                 pass
         except Exception:
@@ -148,11 +149,11 @@ def analyze_text(text: str) -> SmartContent:
     code_hints = ("{", "}", "def ", "function ", "import ", "class ", "=>", ";\n", "#!/")
     if any(h in raw for h in code_hints) and ("\n" in raw or len(raw) > 40):
         lang = detect_language(raw)
-        return SmartContent(ContentKind.CODE, f"Kod ({lang})", _short(raw), {"language": lang, "code": raw})
+        return SmartContent(ContentKind.CODE, L('Kod ({0})').format(lang), _short(raw), {"language": lang, "code": raw})
 
     if len(raw) > 200:
         first_line = raw.splitlines()[0].strip() if raw.splitlines() else raw
-        title = _short(first_line, 48) or "Uzun metin"
+        title = _short(first_line, 48) or L("Uzun metin")
         return SmartContent(ContentKind.LONG_TEXT, title, _short(raw, 120), {"length": len(raw)})
 
     return SmartContent(ContentKind.PLAIN, _short(raw, 40), _short(raw, 100), {})
@@ -173,10 +174,10 @@ def describe_paths(paths: list[str]) -> str:
     for p in paths[:8]:
         path = Path(p)
         if _is_unc_path(p):
-            lines.append(f"🌐 {path.name or p} (ağ yolu — açılmadı)")
+            lines.append(L('🌐 {0} (ağ yolu — açılmadı)').format(path.name or p))
             continue
         if not path.exists():
-            lines.append(f"⚠ {path.name} (mevcut değil)")
+            lines.append(L('⚠ {0} (mevcut değil)').format(path.name))
             continue
         try:
             if path.is_dir():
@@ -186,5 +187,5 @@ def describe_paths(paths: list[str]) -> str:
         except OSError:
             lines.append(f"📄 {path.name}")
     if len(paths) > 8:
-        lines.append(f"… +{len(paths) - 8} dosya daha")
+        lines.append(L('… +{0} dosya daha').format(len(paths) - 8))
     return "\n".join(lines)

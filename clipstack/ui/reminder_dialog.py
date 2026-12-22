@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QComboBox, QPushButton, QLabel, QMenu, QWidgetAction, QCalendarWidget,
     QAbstractSpinBox, QToolButton, QWidget,
 )
-from ..i18n import i18n
+from ..i18n import i18n, L
 from .card_common import solid_icon, solid_pixmap, theme_text_color
 from .card_dialog import CardDialog
 from .reminder_widget import ACCENT, DUE, format_day, format_relative, reminder_locale
@@ -120,10 +120,10 @@ class ReminderDialog(CardDialog):
         quick.setSpacing(6)
         self._quick_buttons = []
         for key, fallback, hours, days in (
-            ("reminder.quick.1h", "1 saat", 1, 0),
-            ("reminder.quick.3h", "3 saat", 3, 0),
-            ("reminder.quick.tomorrow", "Yarın", 0, 1),
-            ("reminder.quick.1week", "1 hafta", 0, 7),
+            ("reminder.quick.1h", L("1 saat"), 1, 0),
+            ("reminder.quick.3h", L("3 saat"), 3, 0),
+            ("reminder.quick.tomorrow", L("Yarın"), 0, 1),
+            ("reminder.quick.1week", L("1 hafta"), 0, 7),
         ):
             btn = QPushButton()
             btn.setObjectName("ReminderQuickChip")
@@ -186,7 +186,7 @@ class ReminderDialog(CardDialog):
             v = i18n.t(key)
         except Exception:
             v = ""
-        return v if v and v != key else fallback
+        return v if v and v != key else L(fallback)
 
     def _field(self, root: QVBoxLayout, content, bottom: int = 14) -> QLabel:
         label = QLabel()

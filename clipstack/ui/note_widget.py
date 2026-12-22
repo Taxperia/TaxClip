@@ -11,7 +11,7 @@ from .card_common import (
     apply_card_view_mode,
 )
 from ..utils import svg_icon
-from ..i18n import i18n
+from ..i18n import i18n, L
 
 
 class NoteWidget(QWidget):
@@ -45,12 +45,12 @@ class NoteWidget(QWidget):
         top.setSpacing(6)
         top.addWidget(make_type_badge("assets/icons/nav_note.svg", "N"))
 
-        self.lbl_title = QLabel("Not")
+        self.lbl_title = QLabel(L("Not"))
         self.lbl_title.setObjectName("ItemTitle")
         self.lbl_title.setStyleSheet("font-weight: 600; font-size: 11px; background: transparent; border: none;")
         top.addWidget(self.lbl_title, 1)
 
-        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
+        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", L("Diğer"), "⋮")
         # Metin kartlarındaki gibi açılır menü (önceden doğrudan düzenleyiciyi açıyordu)
         self.btn_more.clicked.connect(
             lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
@@ -73,13 +73,13 @@ class NoteWidget(QWidget):
         bottom = QHBoxLayout()
         meta = format_card_date(self.created_at)
         if self.content:
-            meta = f"{meta} · {len(self.content)} kr" if meta else f"{len(self.content)} kr"
+            meta = L('{0} · {1} kr').format(meta, len(self.content)) if meta else L('{0} kr').format(len(self.content))
         self.lbl_meta = QLabel(meta)
         self.lbl_meta.setObjectName("MetaLabel")
         self.lbl_meta.setStyleSheet("font-size: 10px; color: #94a3b8; background: transparent; border: none;")
         bottom.addWidget(self.lbl_meta, 1)
 
-        self.btn_copy = make_tool_button("CopyButton", "assets/icons/copy.svg", "Kopyala")
+        self.btn_copy = make_tool_button("CopyButton", "assets/icons/copy.svg", L("Kopyala"))
         self.btn_copy.clicked.connect(self._copy)
         bottom.addWidget(self.btn_copy)
         self.v.addLayout(bottom)
@@ -121,8 +121,8 @@ class NoteWidget(QWidget):
         meta = format_card_date(self.created_at)
         dlg = CardDialog(
             self.window(),
-            title="Notu Düzenle",
-            subtitle=" · ".join(x for x in (meta, f"{len(self.content)} karakter") if x),
+            title=L("Notu Düzenle"),
+            subtitle=" · ".join(x for x in (meta, L('{0} karakter').format(len(self.content))) if x),
             icon="note",
             size=(600, 460),
         )
@@ -132,12 +132,12 @@ class NoteWidget(QWidget):
         edit.setAcceptRichText(False)
         edit.setPlainText(self.content)
         edit.textChanged.connect(lambda: dlg.set_subtitle(
-            " · ".join(x for x in (meta, f"{len(edit.toPlainText())} karakter") if x)
+            " · ".join(x for x in (meta, L('{0} karakter').format(len(edit.toPlainText()))) if x)
         ))
         lay.addWidget(edit, 1)
-        dlg.add_header_action(line_icon("trash"), "Notu sil",
+        dlg.add_header_action(line_icon("trash"), L("Notu sil"),
                               lambda: (self.on_delete_requested.emit(self.note_id), dlg.reject()))
-        btn_save = dlg.add_footer_buttons(cancel_text="İptal", ok_text="Kaydet", ok_slot=lambda: save())
+        btn_save = dlg.add_footer_buttons(cancel_text=L("İptal"), ok_text=L("Kaydet"), ok_slot=lambda: save())
         btn_del = None
         btn_close = dlg.btn_cancel
 
@@ -157,10 +157,10 @@ class NoteWidget(QWidget):
 
     def _show_context_menu(self, global_pos):
         menu = QMenu(self)
-        menu.addAction("Kopyala", self._copy)
-        menu.addAction("Düzenle…", self._expand)
+        menu.addAction(L("Kopyala"), self._copy)
+        menu.addAction(L("Düzenle…"), self._expand)
         menu.addSeparator()
-        menu.addAction("Sil", lambda: self.on_delete_requested.emit(self.note_id))
+        menu.addAction(L("Sil"), lambda: self.on_delete_requested.emit(self.note_id))
         menu.exec(global_pos)
 
     def contextMenuEvent(self, event):

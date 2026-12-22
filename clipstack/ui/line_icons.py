@@ -137,6 +137,64 @@ def line_icon(name: str, color: QColor | str | None = None, fill: QColor | str |
         # Seçili rengi gösteren dolu yuvarlak (renk butonu)
         p.setBrush(QColor(fill) if fill is not None else col)
         p.drawEllipse(QPointF(12, 12), 7, 7)
+    elif name == "copy":
+        p.drawRoundedRect(QRectF(8.5, 8.5, 11.5, 11.5), 2.5, 2.5)
+        path((15.5, 8.5), (15.5, 4), (4, 4), (4, 15.5), (8.5, 15.5))
+    elif name == "wrap":
+        p.drawLine(QPointF(4, 6), QPointF(20, 6))
+        p.drawLine(QPointF(4, 18), QPointF(9, 18))
+        pp = QPainterPath()
+        pp.moveTo(4, 12)
+        pp.lineTo(16.5, 12)
+        pp.cubicTo(20.8, 12, 20.8, 18, 16.5, 18)
+        pp.lineTo(13, 18)
+        p.drawPath(pp)
+        path((15.2, 15.6), (12.8, 18), (15.2, 20.4))
+    elif name == "pencil":
+        path((4, 20), (5.6, 14.6), (15.8, 4.4), (19.6, 8.2), (9.4, 18.4), close=True)
+        p.drawLine(QPointF(5.6, 14.6), QPointF(9.4, 18.4))
+        p.drawLine(QPointF(7.5, 16.5), QPointF(17.7, 6.3))
+    elif name == "marker":
+        path((9, 4), (15, 4), (15, 12.5), (9, 12.5), close=True)
+        path((9, 12.5), (10.3, 17.5), (13.7, 17.5), (15, 12.5))
+        p.setPen(QPen(col, 3, Qt.SolidLine, Qt.RoundCap))
+        p.drawLine(QPointF(7, 21), QPointF(17, 21))
+    elif name == "highlighter":
+        path((8.5, 13), (15.5, 4), (20, 8), (12.5, 16.5), close=True)
+        path((8.5, 13), (6.5, 17.5), (12.5, 16.5))
+        p.setPen(QPen(col, 3.2, Qt.SolidLine, Qt.FlatCap))
+        p.drawLine(QPointF(4, 21), QPointF(20, 21))
+    elif name == "brush":
+        path((20, 4), (11, 11.5), (13.2, 13.8), close=True)
+        pp = QPainterPath()
+        pp.moveTo(11, 12)
+        pp.cubicTo(6.5, 11.5, 8, 17.5, 3.8, 19.4)
+        pp.cubicTo(8.5, 21.5, 14, 19, 12.8, 13.8)
+        p.drawPath(pp)
+    elif name == "spray":
+        p.drawRoundedRect(QRectF(10.5, 9.5, 9, 11.5), 2, 2)
+        path((12.5, 9.5), (12.5, 6), (17.5, 6), (17.5, 9.5))
+        p.setBrush(col)
+        for x, y in ((8, 5), (8, 9), (4.5, 3.5), (4.5, 7), (4.5, 10.5)):
+            p.drawEllipse(QPointF(x, y), 0.6, 0.6)
+    elif name == "dashed":
+        for a, b in (((4, 19), (7.4, 15.6)), ((10.3, 13), (13.7, 9.6)), ((16.6, 7), (20, 3.6))):
+            p.drawLine(QPointF(*a), QPointF(*b))
+    elif name == "fill":
+        p.setBrush(col)
+        p.drawRoundedRect(QRectF(5, 5, 14, 14), 3, 3)
+    elif name == "text":
+        path((5, 7.5), (5, 5), (19, 5), (19, 7.5))
+        p.drawLine(QPointF(12, 5), QPointF(12, 19.5))
+        p.drawLine(QPointF(9.5, 19.5), QPointF(14.5, 19.5))
+    elif name == "arrow":
+        p.drawLine(QPointF(5, 19), QPointF(19, 5))
+        path((11, 5), (19, 5), (19, 13))
+    elif name.startswith("shape_"):
+        from .drawing_widget import shape_path
+
+        inset = 5.5 if name in ("shape_rect", "shape_roundrect") else 4
+        p.drawPath(shape_path(name[6:], (4, inset), (20, 24 - inset)))
     else:
         p.drawEllipse(QPointF(12, 12), 7, 7)
     p.end()

@@ -1,13 +1,72 @@
-"""Çizim kartı — ItemCard düzeni."""
+"""Çizim kartı — resim kartın üst kısmını kaplar, başlık altta."""
 from __future__ import annotations
 
 import base64
 
-from PySide6.QtCore import Qt, Signal, QByteArray
-from PySide6.QtGui import QPixmap, QImage
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton, QMenu, QApplication
+from PySide6.QtCore import QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QImage, QPainter, QPainterPath, QPixmap
+from PySide6.QtWidgets import (
+    QApplication, QBoxLayout, QHBoxLayout, QLabel, QMenu, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
+)
 
-from .card_common import CARD_W, CARD_H, LIST_H, format_card_date, make_type_badge, make_tool_button, apply_card_view_mode
+from .card_common import CARD_W, CARD_H, LIST_H, apply_card_view_mode, format_card_date, make_tool_button
+from .drawing_widget import ink_bounds
+from ..i18n import L
+
+CROP_PADDING = 0.06  # çizimin çevresinde bırakılan boşluk (resim genişliğine oranla)
+
+
+class _DrawingThumb(QWidget):
+    """Boş kenarları kırpılmış çizimi, alanı dolduracak büyüklükte gösterir."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setObjectName("DrawingThumb")
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+        self._image: QImage | None = None
+        self._source = QRect()
+        self._message = ""
+
+    def set_image(self, image: QImage | None, message: str = ""):
+        self._image, self._message = image, message
+        if image is not None:
+            full = image.rect()
+            bounds = ink_bounds(image)
+            if bounds:
+                pad = int(image.width() * CROP_PADDING)
+                area = QRect(*bounds).adjusted(-pad, -pad, pad, pad)
+                # Tek nokta gibi çok küçük çizimler devasa büyümesin
+                min_w, min_h = full.width() // 3, full.height() // 3
+                if area.width() < min_w:
+                    area = QRect(area.center().x() - min_w // 2, area.y(), min_w, area.height())
+                if area.height() < min_h:
+                    area = QRect(area.x(), area.center().y() - min_h // 2, area.width(), min_h)
+                full = area.intersected(full)
+            self._source = full
+        self.update()
+
+    def paintEvent(self, _event):
+        p = QPainter(self)
+        p.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+        rect = QRectF(self.rect())
+        clip = QPainterPath()
+        clip.addRoundedRect(rect, 9, 9)
+        p.setClipPath(clip)
+        if self._image is None:
+            p.drawText(rect, Qt.AlignCenter, self._message)
+            return
+        p.fillRect(rect, Qt.white)
+        ratio = self.devicePixelRatioF()
+        source = self._source
+        scale = min(rect.width() / source.width(), rect.height() / source.height())
+        width, height = source.width() * scale, source.height() * scale
+        target = QRectF((rect.width() - width) / 2, (rect.height() - height) / 2, width, height)
+        # Büyük resmi doğrudan küçültmek ince çizgileri kırar; önce yumuşak ölçekle
+        scaled = self._image.copy(source).scaled(
+            max(1, round(width * ratio)), max(1, round(height * ratio)),
+            Qt.IgnoreAspectRatio, Qt.SmoothTransformation,
+        )
+        p.drawImage(target, scaled)
 
 
 class DrawingCardWidget(QWidget):
@@ -26,96 +85,89 @@ class DrawingCardWidget(QWidget):
         self.setFixedSize(CARD_W, CARD_H)
         self.setCursor(Qt.PointingHandCursor)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 10)
-        layout.setSpacing(8)
+        self._layout = QBoxLayout(QBoxLayout.TopToBottom, self)
+        self._layout.setContentsMargins(8, 8, 8, 7)
+        self._layout.setSpacing(6)
 
-        top = QHBoxLayout()
-        top.setSpacing(6)
-        top.addWidget(make_type_badge("assets/icons/nav_drawing.svg", "✎"))
+        self.preview = _DrawingThumb()
+        self._layout.addWidget(self.preview, 1)
 
-        title = drawing.get("title") or "Çizim"
+        bottom = QHBoxLayout()
+        bottom.setContentsMargins(4, 0, 0, 0)
+        bottom.setSpacing(4)
+        texts = QVBoxLayout()
+        texts.setSpacing(0)
+        title = drawing.get("title") or L("Çizim")
         self.lbl_title = QLabel(str(title)[:36])
         self.lbl_title.setObjectName("ItemTitle")
         self.lbl_title.setStyleSheet("font-weight: 600; font-size: 11px; background: transparent; border: none;")
-        top.addWidget(self.lbl_title, 1)
+        texts.addWidget(self.lbl_title)
+        self.lbl_meta = QLabel(format_card_date(str(drawing.get("created_at", "") or "")))
+        self.lbl_meta.setObjectName("MetaLabel")
+        self.lbl_meta.setStyleSheet("font-size: 10px; color: #94a3b8; background: transparent; border: none;")
+        texts.addWidget(self.lbl_meta)
+        bottom.addLayout(texts, 1)
 
-        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
+        self.btn_copy = make_tool_button("CopyButton", "assets/icons/expand.svg", L("Aç"))
+        self.btn_copy.clicked.connect(lambda: self.edit_requested.emit(self.drawing_id))
+        bottom.addWidget(self.btn_copy)
+        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", L("Diğer"), "⋮")
         # Açılır menü (önceden kart tıklamasıyla aynı şekilde düzenleyiciyi açıyordu)
         self.btn_more.clicked.connect(
             lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
         )
-        top.addWidget(self.btn_more)
-        layout.addLayout(top)
-
-        self.preview = QLabel()
-        self.preview.setObjectName("ItemPreview")
-        self.preview.setAlignment(Qt.AlignCenter)
-        self.preview.setStyleSheet("background: transparent; border: none;")
-        layout.addWidget(self.preview, 1)
-
-        bottom = QHBoxLayout()
-        self.lbl_meta = QLabel(format_card_date(str(drawing.get("created_at", "") or "")))
-        self.lbl_meta.setObjectName("MetaLabel")
-        self.lbl_meta.setStyleSheet("font-size: 10px; color: #94a3b8; background: transparent; border: none;")
-        bottom.addWidget(self.lbl_meta, 1)
-
-        self.btn_copy = make_tool_button("CopyButton", "assets/icons/expand.svg", "Aç")
-        self.btn_copy.clicked.connect(lambda: self.edit_requested.emit(self.drawing_id))
-        bottom.addWidget(self.btn_copy)
-        layout.addLayout(bottom)
+        bottom.addWidget(self.btn_more)
+        self._layout.addLayout(bottom)
 
         self._load_thumbnail()
-        try:
-            mode = getattr(getattr(self.window(), "chip_bar", None), "view_mode", "grid")
-            self.set_view_mode(mode)
-        except Exception:
-            pass
+        mode = getattr(getattr(self.window(), "chip_bar", None), "view_mode", "grid")
+        self.set_view_mode(mode)
 
     def set_view_mode(self, mode: str):
-        apply_card_view_mode(self, mode, getattr(self, "preview", None))
-        if mode == "list" and self.preview.pixmap() and not self.preview.pixmap().isNull():
-            thumb = self.preview.pixmap().scaled(48, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            self.preview.setPixmap(thumb)
+        apply_card_view_mode(self, mode)
+        # Liste satırında resim solda, metin yanında
+        is_list = mode == "list"
+        self._layout.setDirection(QBoxLayout.LeftToRight if is_list else QBoxLayout.TopToBottom)
+        self._layout.setStretch(0, 0 if is_list else 1)
+        self._layout.setStretch(1, 1 if is_list else 0)
+        if is_list:
+            self._layout.setSpacing(12)
+            self.preview.setFixedWidth(120)
+        else:
+            self.preview.setMinimumWidth(0)
+            self.preview.setMaximumWidth(16777215)
         self.updateGeometry()
 
     def _load_thumbnail(self):
+        self._full_pixmap = None
+        data = self.drawing.get("image_data") or self.drawing.get("image")
+        if not data:
+            self.preview.set_image(None, L("Çizim yok"))
+            return
         try:
-            img_key = "image_data" if "image_data" in self.drawing else "image"
-            img_b64 = self.drawing.get(img_key)
-            if not img_b64:
-                self.preview.setText("Çizim yok")
+            if isinstance(data, str):
+                data = base64.b64decode(data + "=" * (-len(data) % 4))
+            image = QImage()
+            if not image.loadFromData(bytes(data)):
+                self.preview.set_image(None, L("Önizleme yok"))
                 return
-            if isinstance(img_b64, str):
-                padding = len(img_b64) % 4
-                if padding:
-                    img_b64 += "=" * (4 - padding)
-                img_bytes = base64.b64decode(img_b64)
-            else:
-                img_bytes = bytes(img_b64)
-            pm = QPixmap()
-            pm.loadFromData(QByteArray(img_bytes))
-            if pm.isNull():
-                self.preview.setText("Önizleme yok")
-                return
-            self._full_pixmap = pm
-            thumb = pm.scaled(230, 100, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            self.preview.setPixmap(thumb)
+            self._full_pixmap = QPixmap.fromImage(image)
+            self.preview.set_image(image)
         except Exception:
-            self.preview.setText("Önizleme hatası")
+            self.preview.set_image(None, L("Önizleme hatası"))
 
     def _copy_image(self):
-        pm = getattr(self, "_full_pixmap", None)
+        pm = self._full_pixmap
         if pm is not None and not pm.isNull():
             QApplication.clipboard().setPixmap(pm)
 
     def _show_context_menu(self, global_pos):
         menu = QMenu(self)
-        menu.addAction("Düzenle…", lambda: self.edit_requested.emit(self.drawing_id))
-        act_copy = menu.addAction("Görsel olarak kopyala", self._copy_image)
-        act_copy.setEnabled(getattr(self, "_full_pixmap", None) is not None)
+        menu.addAction(L("Düzenle…"), lambda: self.edit_requested.emit(self.drawing_id))
+        act_copy = menu.addAction(L("Görsel olarak kopyala"), self._copy_image)
+        act_copy.setEnabled(self._full_pixmap is not None)
         menu.addSeparator()
-        menu.addAction("Sil", lambda: self.delete_requested.emit(self.drawing_id))
+        menu.addAction(L("Sil"), lambda: self.delete_requested.emit(self.drawing_id))
         menu.exec(global_pos)
 
     def contextMenuEvent(self, event):

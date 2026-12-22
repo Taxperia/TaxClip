@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 )
 
 from .card_common import CARD_W, CARD_H, LIST_H, format_card_date, make_type_badge, make_tool_button, apply_card_view_mode
+from ..i18n import L
 
 
 class TodoCardWidgetV2(QWidget):
@@ -33,12 +34,12 @@ class TodoCardWidgetV2(QWidget):
         top.setSpacing(6)
         top.addWidget(make_type_badge("assets/icons/nav_todo.svg", "✓"))
 
-        self.title_lbl = QLabel(self.list_data.get("name", "Liste"))
+        self.title_lbl = QLabel(self.list_data.get("name", L("Liste")))
         self.title_lbl.setObjectName("ItemTitle")
         self.title_lbl.setStyleSheet("font-weight: 600; font-size: 11px; background: transparent; border: none;")
         top.addWidget(self.title_lbl, 1)
 
-        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
+        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", L("Diğer"), "⋮")
         self.btn_more.clicked.connect(self._more_menu)
         top.addWidget(self.btn_more)
         layout.addLayout(top)
@@ -56,7 +57,7 @@ class TodoCardWidgetV2(QWidget):
         self.lbl_meta.setStyleSheet("font-size: 10px; color: #94a3b8; background: transparent; border: none;")
         bottom.addWidget(self.lbl_meta, 1)
 
-        self.btn_copy = make_tool_button("CopyButton", "assets/icons/expand.svg", "Aç")
+        self.btn_copy = make_tool_button("CopyButton", "assets/icons/expand.svg", L("Aç"))
         self.btn_copy.clicked.connect(self._expand_list)
         bottom.addWidget(self.btn_copy)
         layout.addLayout(bottom)
@@ -100,9 +101,9 @@ class TodoCardWidgetV2(QWidget):
             else:
                 lines.append(f"○ {text}")
         total = len(items)
-        self.preview.setText("\n".join(lines) if lines else "Boş liste")
+        self.preview.setText("\n".join(lines) if lines else L("Boş liste"))
         created = format_card_date(str(self.list_data.get("created_at", "") or ""))
-        self.lbl_meta.setText(f"{created} · {done}/{total}" if created else f"{done}/{total} görev")
+        self.lbl_meta.setText(f"{created} · {done}/{total}" if created else L('{0}/{1} görev').format(done, total))
 
     def _expand_list(self):
         try:
@@ -111,19 +112,19 @@ class TodoCardWidgetV2(QWidget):
             dlg.exec()
             self._load_items()
         except Exception as e:
-            QMessageBox.information(self, "Liste", f"Açılamadı: {e}")
+            QMessageBox.information(self, L("Liste"), L('Açılamadı: {0}').format(e))
 
     def _more_menu(self):
         from PySide6.QtWidgets import QMenu
         menu = QMenu(self)
-        menu.addAction("Aç", self._expand_list)
-        menu.addAction("Yeniden adlandır", self._rename_list)
+        menu.addAction(L("Aç"), self._expand_list)
+        menu.addAction(L("Yeniden adlandır"), self._rename_list)
         menu.addSeparator()
-        menu.addAction("Sil", self._delete_list)
+        menu.addAction(L("Sil"), self._delete_list)
         menu.exec(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
 
     def _rename_list(self):
-        name, ok = QInputDialog.getText(self, "Liste", "Liste adı:", text=self.list_data.get("name", ""))
+        name, ok = QInputDialog.getText(self, L("Liste"), L("Liste adı:"), text=self.list_data.get("name", ""))
         if ok and name.strip():
             try:
                 if hasattr(self.storage, "update_todo_list_name"):
@@ -135,8 +136,8 @@ class TodoCardWidgetV2(QWidget):
 
     def _delete_list(self):
         mb = QMessageBox(self)
-        mb.setWindowTitle("Liste")
-        mb.setText("Bu listeyi silmek ister misiniz?")
+        mb.setWindowTitle(L("Liste"))
+        mb.setText(L("Bu listeyi silmek ister misiniz?"))
         mb.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         mb.setDefaultButton(QMessageBox.No)
         if mb.exec() == QMessageBox.Yes:

@@ -1,5 +1,7 @@
 {
   "app.name": "TaxClip",
+  "store.updates": "Güncellemeler Microsoft Store üzerinden yönetilir.",
+  "about.privacy": "Gizlilik politikası",
 
   "tray.tooltip": "TaxClip - Pano Geçmişi",
   "tray.show_history": "Geçmişi Göster",
@@ -96,7 +98,7 @@
   "settings.buttons.apply": "Uygula",
 
   "about.kicker": "PANO ÇALIŞMA ALANI",
-  "about.desc": "Metin, resim, snippet, hatırlatma, liste ve çizimler için güçlü bir pano yöneticisi. Video kayıt, OCR, hassas veri koruması ve Windows Hello desteği ile tam donanımlı.",
+  "about.desc": "Metin, resim, snippet, hatırlatma, liste ve çizimler için güçlü bir pano yöneticisi. Video kayıt, OCR, hassas veri koruması ve 2FA (TOTP) kilidi ile tam donanımlı.",
   "about.feature.organize": "Her şey tek yerde",
   "about.feature.organize.desc": "Metin, görsel, dosya ve not geçmişini düzenli tut.",
   "about.feature.access": "Hızlı erişim",

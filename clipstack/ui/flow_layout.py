@@ -17,7 +17,8 @@ class FlowLayout(QLayout):
     - EĞER parent QWidget ise ve parent'ta başka bir layout yoksa, kendini parent'a otomatik kurar
     """
 
-    def __init__(self, parent: Optional[QWidget] = None, margin: int = 0, hspacing: int = -1, vspacing: int = -1):
+    def __init__(self, parent: Optional[QWidget] = None, margin: int = 0, hspacing: int = -1, vspacing: int = -1,
+                 columns: int = 0, min_column_width: int = 300):
         super().__init__(parent)
         # Güvenli otomatik kurulum: parent bir QWidget ve üzerinde layout yoksa kendimizi kurarız
         if isinstance(parent, QWidget) and parent.layout() is None:
@@ -26,6 +27,10 @@ class FlowLayout(QLayout):
         self._items: List[QLayoutItem] = []
         self._hspace = hspacing
         self._vspace = vspacing
+        # columns > 0: kartlar genişliği eşit paylaşan sütunlara yayılır; pencere
+        # min_column_width'e yetmeyecek kadar daralırsa sütun sayısı azalır.
+        self._columns = max(0, int(columns))
+        self._min_column_width = int(min_column_width)
         self.setContentsMargins(margin, margin, margin, margin)
 
     # ---- Zorunlu QLayout arayüzü ----
@@ -64,7 +69,10 @@ class FlowLayout(QLayout):
             # biner ve bir frame sonra yerine sıçrar.
             if w is not None and w.isHidden():
                 continue
-            base = base.expandedTo(it.sizeHint())
+            hint = it.sizeHint()
+            if self._columns:
+                hint.setWidth(self._min_column_width)
+            base = base.expandedTo(hint)
         return base + QSize(left + right, top + bottom)
 
     def setGeometry(self, rect: QRect) -> None:
@@ -155,6 +163,12 @@ class FlowLayout(QLayout):
 
         maxRight = effective.x() + max(0, effective.width())
 
+        column_width = 0
+        if self._columns:
+            fit = (effective.width() + hSpace) // (self._min_column_width + hSpace)
+            cols = max(1, min(self._columns, fit))
+            column_width = max(1, (effective.width() - hSpace * (cols - 1)) // cols)
+
         for it in self._items:
             w = it.widget()
             if w is not None and w.isHidden():
@@ -163,6 +177,9 @@ class FlowLayout(QLayout):
             hint = it.sizeHint()
             if hint.width() <= 0 or hint.height() <= 0:
                 hint = hint.expandedTo(QSize(64, 48))
+
+            if column_width:
+                hint = QSize(column_width, hint.height())
 
             # Liste görünümü: satırın tamamını kapla
             if w is not None and getattr(w, "_view_mode", "grid") == "list":

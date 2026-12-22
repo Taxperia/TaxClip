@@ -26,6 +26,7 @@ from datetime import datetime
 from PySide6.QtCore import QObject, Signal, QThread
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QGuiApplication
+from .i18n import L
 
 
 RESOLUTION_MAP = {
@@ -111,7 +112,7 @@ class VideoRecorder(QObject):
         try:
             screen = QGuiApplication.primaryScreen()
             if not screen:
-                raise Exception("Ekran bulunamadı")
+                raise Exception(L("Ekran bulunamadı"))
             
             pixmap = screen.grabWindow(0)
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -122,7 +123,7 @@ class VideoRecorder(QObject):
             self.screenshot_taken.emit(str(filepath))
             return str(filepath)
         except Exception as e:
-            self.error_occurred.emit(f"Screenshot hatası: {e}")
+            self.error_occurred.emit(L('Screenshot hatası: {0}').format(e))
             return ""
     
     def start_recording(self):
@@ -360,7 +361,7 @@ class AdvancedVideoRecorder(VideoRecorder):
     def get_encoder_info(self) -> str:
         """Kullanılan encoder bilgisi"""
         if not self._encoder:
-            return "Yok"
+            return L("Yok")
         
         names = {
             "h264_nvenc": "NVIDIA NVENC (GPU)",
@@ -599,7 +600,7 @@ class AdvancedVideoRecorder(VideoRecorder):
             return False
         
         if not self.is_available():
-            self.error_occurred.emit("FFmpeg bulunamadı! Lütfen FFmpeg'i yükleyin.\nhttps://www.gyan.dev/ffmpeg/builds/")
+            self.error_occurred.emit(L("FFmpeg bulunamadı! Lütfen FFmpeg'i yükleyin.\nhttps://www.gyan.dev/ffmpeg/builds/"))
             return False
         
         try:
@@ -627,7 +628,7 @@ class AdvancedVideoRecorder(VideoRecorder):
             self.ffmpeg_process = None
             self._close_log(self._record_log)
             self._record_log = None
-            self.error_occurred.emit(f"Kayıt başlatılamadı: {e}")
+            self.error_occurred.emit(L('Kayıt başlatılamadı: {0}').format(e))
             self.is_recording = False
             return False
     
@@ -658,7 +659,7 @@ class AdvancedVideoRecorder(VideoRecorder):
 
         detail = self._log_tail("ffmpeg_record.log")
         self.recording_stopped.emit("")
-        self.error_occurred.emit("Kayıt dosyası oluşturulamadı." + (f"\n\n{detail}" if detail else ""))
+        self.error_occurred.emit(L("Kayıt dosyası oluşturulamadı.") + (f"\n\n{detail}" if detail else ""))
         return ""
 
     def check_processes(self) -> None:
@@ -675,7 +676,7 @@ class AdvancedVideoRecorder(VideoRecorder):
                 self.recording_stopped.emit(output_file)
             else:
                 self.recording_stopped.emit("")
-            self.error_occurred.emit("FFmpeg kaydı beklenmedik şekilde durdu." + (f"\n\n{detail}" if detail else ""))
+            self.error_occurred.emit(L("FFmpeg kaydı beklenmedik şekilde durdu.") + (f"\n\n{detail}" if detail else ""))
 
         if self.instant_replay_active and self.instant_replay_process and self.instant_replay_process.poll() is not None:
             self.instant_replay_active = False
@@ -683,7 +684,7 @@ class AdvancedVideoRecorder(VideoRecorder):
             self._close_log(self._replay_log)
             self._replay_log = None
             detail = self._log_tail("ffmpeg_replay.log")
-            self.error_occurred.emit("Instant Replay arka plan kaydı durdu." + (f"\n\n{detail}" if detail else ""))
+            self.error_occurred.emit(L("Instant Replay arka plan kaydı durdu.") + (f"\n\n{detail}" if detail else ""))
     
     def get_recording_duration(self) -> float:
         """Mevcut kayıt süresi (saniye)"""
@@ -728,7 +729,7 @@ class AdvancedVideoRecorder(VideoRecorder):
         if self.instant_replay_active:
             return True
         if not self.is_available():
-            self.error_occurred.emit("FFmpeg bulunamadı! Lütfen FFmpeg'i yükleyin.\nhttps://www.gyan.dev/ffmpeg/builds/")
+            self.error_occurred.emit(L("FFmpeg bulunamadı! Lütfen FFmpeg'i yükleyin.\nhttps://www.gyan.dev/ffmpeg/builds/"))
             return False
         
         try:
@@ -762,7 +763,7 @@ class AdvancedVideoRecorder(VideoRecorder):
             self._close_log(self._replay_log)
             self._replay_log = None
             print(f"[INSTANT REPLAY] Başlatma hatası: {e}")
-            self.error_occurred.emit(f"Instant Replay başlatılamadı: {e}")
+            self.error_occurred.emit(L('Instant Replay başlatılamadı: {0}').format(e))
             return False
     
     def stop_instant_replay_buffer(self):
@@ -815,6 +816,28 @@ class AdvancedVideoRecorder(VideoRecorder):
         inpoint = float(math.floor(excess)) if chosen and excess >= 1 else 0.0
         return chosen + [current], inpoint
 
+    @staticmethod
+    def _snapshot_live_segment(segment: Path) -> Path:
+        """
+        Yazılmakta olan parçanın, son tam karede biten kopyasını çıkar.
+
+        FFmpeg dosyayı kare sınırına bakmadan boşalttığı için son kare yarım
+        kalabilir; olduğu gibi birleştirilirse videonun sonu bozuk çözülür.
+        """
+        packet, video_pid = 188, 0x100  # MPEG-TS paketi; ffmpeg ilk akışa 0x100 verir
+        data = segment.read_bytes()
+        end = len(data) // packet * packet
+        for pos in range(end - packet, 0, -packet):
+            if data[pos] != 0x47:
+                break
+            starts_unit = data[pos + 1] & 0x40
+            if starts_unit and ((data[pos + 1] & 0x1F) << 8 | data[pos + 2]) == video_pid:
+                end = pos
+                break
+        snapshot = segment.with_name("live_snapshot.ts")
+        snapshot.write_bytes(data[:end])
+        return snapshot
+
     def _concat_segments(self, segments: list[Path], inpoint: float, output_file: str) -> bool:
         concat_handle = tempfile.NamedTemporaryFile(
             mode="w", encoding="utf-8", suffix=".txt", prefix="taxclip-concat-",
@@ -855,25 +878,35 @@ class AdvancedVideoRecorder(VideoRecorder):
     def save_instant_replay(self) -> str:
         """Son N saniyeyi kaydet"""
         if not self.instant_replay_active:
-            self.error_occurred.emit("Instant Replay aktif değil! Önce Video Kayıt sekmesinden Instant Replay'i açın.")
+            self.error_occurred.emit(L("Instant Replay aktif değil! Önce Video Kayıt sekmesinden Instant Replay'i açın."))
             return ""
         
         try:
             with self._replay_lock:
                 segments, inpoint = self._select_replay_segments()
                 if not segments:
-                    self.error_occurred.emit("Henüz kaydedilecek görüntü yok, birkaç saniye sonra tekrar deneyin.")
+                    self.error_occurred.emit(L("Henüz kaydedilecek görüntü yok, birkaç saniye sonra tekrar deneyin."))
                     return ""
 
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
                 output_file = str(self.output_dir / f"instant_replay_{timestamp}.mp4")
 
+                live = None
+                try:
+                    live = self._snapshot_live_segment(segments[-1])
+                    if live.stat().st_size > 0:
+                        segments = segments[:-1] + [live]
+                except OSError as exc:
+                    print(f"[INSTANT REPLAY] Son parça kopyalanamadı: {exc}")
+
                 ok = self._concat_segments(segments, inpoint, output_file)
                 if not ok and len(segments) > 1:
                     # Yazılmakta olan son parça okunamadıysa onsuz dene.
                     ok = self._concat_segments(segments[:-1], inpoint, output_file)
+                if live is not None:
+                    live.unlink(missing_ok=True)
                 if not ok:
-                    self.error_occurred.emit("Instant Replay kaydedilemedi.")
+                    self.error_occurred.emit(L("Instant Replay kaydedilemedi."))
                     return ""
 
             print(f"[INSTANT REPLAY] Kaydedildi: {output_file}")
@@ -881,7 +914,7 @@ class AdvancedVideoRecorder(VideoRecorder):
             return output_file
             
         except Exception as e:
-            self.error_occurred.emit(f"Instant Replay hatası: {e}")
+            self.error_occurred.emit(L('Instant Replay hatası: {0}').format(e))
             return ""
 
 
@@ -907,7 +940,7 @@ class RecordingThread(QThread):
             if self.recorder.ffmpeg_process:
                 poll = self.recorder.ffmpeg_process.poll()
                 if poll is not None and poll != 0:
-                    self.recording_error.emit("FFmpeg beklenmedik şekilde kapandı!")
+                    self.recording_error.emit(L("FFmpeg beklenmedik şekilde kapandı!"))
                     break
             
             self.msleep(500)

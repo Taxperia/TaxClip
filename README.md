@@ -70,7 +70,7 @@ Dark, light and colorful themes chosen from live previews, a custom title bar wi
 <td valign="top">
 
 ### 🔒 Private by default
-Optional AES-256-GCM encryption, sensitive-data masking, ignored apps (password managers by default), auto-clear, secret mode, Windows Hello and TOTP lock.
+Optional AES-256-GCM encryption, sensitive-data masking, ignored apps (password managers by default), auto-clear, secret mode and TOTP (2FA) lock.
 
 </td>
 </tr>
@@ -168,7 +168,7 @@ pyinstaller TaxClip.spec --noconfirm
 The app is written to `dist\TaxClip\`. To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```bash
-ISCC.exe /DAppVersion=1.2.5 installer\TaxClip.iss
+ISCC.exe /DAppVersion=1.2.6 installer\TaxClip.iss
 ```
 
 ## Data and privacy

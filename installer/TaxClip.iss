@@ -1,10 +1,10 @@
 ; TaxClip kurulum betiği (Inno Setup 6)
-; Derleme:  ISCC.exe /DAppVersion=1.2.5 installer\TaxClip.iss
+; Derleme:  ISCC.exe /DAppVersion=1.2.6 installer\TaxClip.iss
 ; Girdi:    dist\TaxClip\  (PyInstaller çıktısı, TaxClip.spec)
 ; Çıktı:    release\TaxClip-v<sürüm>-setup-x64.exe
 
 #ifndef AppVersion
-  #define AppVersion "1.2.5"
+  #define AppVersion "1.2.6"
 #endif
 #define AppName "TaxClip"
 #define AppExe "TaxClip.exe"

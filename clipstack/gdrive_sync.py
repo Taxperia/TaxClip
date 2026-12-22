@@ -7,6 +7,7 @@ import webbrowser
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
+from .i18n import L
 
 # Google OAuth kütüphaneleri
 GOOGLE_AVAILABLE = False
@@ -69,10 +70,10 @@ class GoogleDriveSync:
             try:
                 client_config = json.loads(credentials_json) if isinstance(credentials_json, str) else credentials_json
             except json.JSONDecodeError as exc:
-                raise ValueError("Google OAuth credentials JSON geçersiz.") from exc
+                raise ValueError(L("Google OAuth credentials JSON geçersiz.")) from exc
 
             if not isinstance(client_config, dict) or not any(key in client_config for key in ("installed", "web")):
-                raise ValueError("Google OAuth credentials JSON 'installed' veya 'web' bölümü içermeli.")
+                raise ValueError(L("Google OAuth credentials JSON 'installed' veya 'web' bölümü içermeli."))
             return client_config
 
         client_id = (
@@ -88,9 +89,9 @@ class GoogleDriveSync:
 
         if not client_id or not client_secret:
             raise ValueError(
-                "Google OAuth bilgileri yapılandırılmamış. "
+                L("Google OAuth bilgileri yapılandırılmamış. "
                 "TAXCLIP_GOOGLE_CLIENT_ID ve TAXCLIP_GOOGLE_CLIENT_SECRET ortam değişkenlerini ayarlayın "
-                "veya credentials_json parametresi verin."
+                "veya credentials_json parametresi verin.")
             )
 
         return {
@@ -164,7 +165,7 @@ class GoogleDriveSync:
             (success, message)
         """
         if not GOOGLE_AVAILABLE:
-            return False, "Google API kütüphaneleri yüklü değil. Lütfen şu komutu çalıştırın:\npip install google-auth-oauthlib google-api-python-client"
+            return False, L("Google API kütüphaneleri yüklü değil. Lütfen şu komutu çalıştırın:\npip install google-auth-oauthlib google-api-python-client")
         
         try:
             # Mevcut token'ı kontrol et
@@ -196,8 +197,8 @@ class GoogleDriveSync:
                     except Exception as auth_error:
                         error_msg = str(auth_error)
                         if "access_denied" in error_msg.lower():
-                            return False, "Erişim reddedildi. Google Cloud Console'da OAuth Consent Screen'de kendinizi test kullanıcısı olarak ekleyin."
-                        return False, f"Yetkilendirme hatası: {error_msg}"
+                            return False, L("Erişim reddedildi. Google Cloud Console'da OAuth Consent Screen'de kendinizi test kullanıcısı olarak ekleyin.")
+                        return False, L('Yetkilendirme hatası: {0}').format(error_msg)
                 
                 # Token'ı DPAPI ile kaydet
                 self._write_token(self.credentials.to_json())
@@ -213,10 +214,10 @@ class GoogleDriveSync:
                 self.settings.set("gdrive_connected", True)
                 self.settings.save()
             
-            return True, "Google Drive'a başarıyla bağlandı!"
+            return True, L("Google Drive'a başarıyla bağlandı!")
         
         except Exception as e:
-            return False, f"Bağlantı hatası: {str(e)}"
+            return False, L('Bağlantı hatası: {0}').format(str(e))
     
     def disconnect(self) -> tuple[bool, str]:
         """Google Drive bağlantısını kes"""
@@ -233,9 +234,9 @@ class GoogleDriveSync:
                 self.settings.set("gdrive_connected", False)
                 self.settings.save()
             
-            return True, "Bağlantı kesildi"
+            return True, L("Bağlantı kesildi")
         except Exception as e:
-            return False, f"Bağlantı kesme hatası: {str(e)}"
+            return False, L('Bağlantı kesme hatası: {0}').format(str(e))
     
     def _ensure_folder(self):
         """TaxClip klasörünü Google Drive'da oluştur/bul"""
@@ -282,7 +283,7 @@ class GoogleDriveSync:
             (success, message/file_id)
         """
         if not self.service:
-            return False, "Google Drive'a bağlı değil"
+            return False, L("Google Drive'a bağlı değil")
 
         tmp_path = None
         try:
@@ -312,7 +313,7 @@ class GoogleDriveSync:
             return True, file.get('id')
         
         except Exception as e:
-            return False, f"Yükleme hatası: {str(e)}"
+            return False, L('Yükleme hatası: {0}').format(str(e))
         finally:
             if tmp_path:
                 try:
@@ -348,7 +349,7 @@ class GoogleDriveSync:
             (success, json_data or error_message)
         """
         if not self.service:
-            return False, "Google Drive'a bağlı değil"
+            return False, L("Google Drive'a bağlı değil")
         
         try:
             import io
@@ -367,18 +368,18 @@ class GoogleDriveSync:
             return True, json_data
         
         except Exception as e:
-            return False, f"İndirme hatası: {str(e)}"
+            return False, L('İndirme hatası: {0}').format(str(e))
     
     def delete_backup(self, file_id: str) -> tuple[bool, str]:
         """Yedek dosyasını sil"""
         if not self.service:
-            return False, "Google Drive'a bağlı değil"
+            return False, L("Google Drive'a bağlı değil")
         
         try:
             self.service.files().delete(fileId=file_id).execute()
-            return True, "Dosya silindi"
+            return True, L("Dosya silindi")
         except Exception as e:
-            return False, f"Silme hatası: {str(e)}"
+            return False, L('Silme hatası: {0}').format(str(e))
 
 
 # Test fonksiyonu

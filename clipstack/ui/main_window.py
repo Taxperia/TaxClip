@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QToolButton,
 )
 
-from ..i18n import i18n
+from ..i18n import i18n, L
 from ..settings import Settings
 from ..sensitive_detector import ensure_sensitive_access
 from ..storage import ClipItemType, Storage, _normalize_search_text, _strip_html_tags
@@ -51,6 +51,8 @@ from .filter_chip_bar import FilterChipBar
 PRIME_COUNT = 9
 PAGE_SIZE = 9
 ITEMS_PER_PAGE = 9
+REMINDER_COLUMNS = 2
+REMINDERS_PER_PAGE = 12  # 2 sütun x 6 satır
 LOADER_DELAY_MS = 120
 CARD_W = 260
 CARD_H = 168
@@ -86,6 +88,7 @@ def row_to_dict(row) -> dict:
 class LoaderWidget(QWidget):
     def __init__(self, text: str = "Yükleniyor…", parent: Optional[QWidget] = None):
         super().__init__(parent)
+        text = L(text)
         lay = QHBoxLayout(self)
         lay.setContentsMargins(6, 6, 6, 6)
         lay.setSpacing(8)
@@ -146,21 +149,21 @@ class HistoryWindow(QWidget):
         self.filter_panel.setVisible(False)  # Başlangıçta gizli
         
         # Tip filtresi
-        self.lbl_type_filter = QLabel("Tip:")
+        self.lbl_type_filter = QLabel(L("Tip:"))
         self.cmb_type_filter = QComboBox()
-        self.cmb_type_filter.addItem("Tümü", None)
-        self.cmb_type_filter.addItem("Metin", [ClipItemType.TEXT, ClipItemType.HTML])
-        self.cmb_type_filter.addItem("Resim", [ClipItemType.IMAGE])
+        self.cmb_type_filter.addItem(L("Tümü"), None)
+        self.cmb_type_filter.addItem(L("Metin"), [ClipItemType.TEXT, ClipItemType.HTML])
+        self.cmb_type_filter.addItem(L("Resim"), [ClipItemType.IMAGE])
         self.cmb_type_filter.currentIndexChanged.connect(self._on_filter_changed)
         
         # Tarih filtresi
-        self.lbl_date_filter = QLabel("Tarih:")
+        self.lbl_date_filter = QLabel(L("Tarih:"))
         self.cmb_date_filter = QComboBox()
-        self.cmb_date_filter.addItem("Tüm Zamanlar", "all")
-        self.cmb_date_filter.addItem("Bugün", "today")
-        self.cmb_date_filter.addItem("Son 7 Gün", "week")
-        self.cmb_date_filter.addItem("Son 30 Gün", "month")
-        self.cmb_date_filter.addItem("Özel Tarih", "custom")
+        self.cmb_date_filter.addItem(L("Tüm Zamanlar"), "all")
+        self.cmb_date_filter.addItem(L("Bugün"), "today")
+        self.cmb_date_filter.addItem(L("Son 7 Gün"), "week")
+        self.cmb_date_filter.addItem(L("Son 30 Gün"), "month")
+        self.cmb_date_filter.addItem(L("Özel Tarih"), "custom")
         self.cmb_date_filter.currentIndexChanged.connect(self._on_filter_changed)
         
         # Özel tarih seçici (başlangıçta gizli)
@@ -180,17 +183,17 @@ class HistoryWindow(QWidget):
         self.date_to.dateChanged.connect(self._on_filter_changed)
         
         # Fuzzy threshold
-        self.lbl_fuzzy = QLabel("Benzerlik:")
+        self.lbl_fuzzy = QLabel(L("Benzerlik:"))
         self.cmb_fuzzy = QComboBox()
-        self.cmb_fuzzy.addItem("%90+ (Kesin)", 90)
-        self.cmb_fuzzy.addItem("%70+ (Normal)", 70)
-        self.cmb_fuzzy.addItem("%50+ (Esnek)", 50)
-        self.cmb_fuzzy.addItem("%30+ (Çok Esnek)", 30)
+        self.cmb_fuzzy.addItem(L("%90+ (Kesin)"), 90)
+        self.cmb_fuzzy.addItem(L("%70+ (Normal)"), 70)
+        self.cmb_fuzzy.addItem(L("%50+ (Esnek)"), 50)
+        self.cmb_fuzzy.addItem(L("%30+ (Çok Esnek)"), 30)
         self.cmb_fuzzy.setCurrentIndex(1)  # Varsayılan %70
         self.cmb_fuzzy.currentIndexChanged.connect(self._on_filter_changed)
         
         # Filtre toggle butonu
-        self.btn_toggle_filters = QPushButton("🔍 Gelişmiş")
+        self.btn_toggle_filters = QPushButton(L("🔍 Gelişmiş"))
         self.btn_toggle_filters.setObjectName("FilterToggleBtn")
         self.btn_toggle_filters.setMinimumHeight(32)
         self.btn_toggle_filters.setCheckable(True)
@@ -374,10 +377,10 @@ class HistoryWindow(QWidget):
         except Exception:
             self._no_results_icon.setText("🔍")
             self._no_results_icon.setStyleSheet("font-size: 48px;")
-        self._no_results_label = QLabel("Sonuç bulunamadı")
+        self._no_results_label = QLabel(L("Sonuç bulunamadı"))
         self._no_results_label.setStyleSheet("font-size: 16px; color: #94a3b8;")
         self._no_results_label.setAlignment(Qt.AlignCenter)
-        self._no_results_hint = QLabel("Farklı bir arama terimi deneyin")
+        self._no_results_hint = QLabel(L("Farklı bir arama terimi deneyin"))
         self._no_results_hint.setStyleSheet("font-size: 12px; color: #64748b;")
         self._no_results_hint.setAlignment(Qt.AlignCenter)
         no_results_layout.addWidget(self._no_results_icon)
@@ -389,7 +392,7 @@ class HistoryWindow(QWidget):
         self._search_loading_widget = QWidget()
         loading_layout = QVBoxLayout(self._search_loading_widget)
         loading_layout.setAlignment(Qt.AlignCenter)
-        self._loading_label = QLabel("⏳ Aranıyor...")
+        self._loading_label = QLabel(L("⏳ Aranıyor..."))
         self._loading_label.setStyleSheet("font-size: 16px; color: #888;")
         self._loading_label.setAlignment(Qt.AlignCenter)
         loading_layout.addWidget(self._loading_label)
@@ -491,13 +494,12 @@ class HistoryWindow(QWidget):
         lay_notes.addWidget(self.scroll_notes, 1)
         self.tabs.addTab(self.tab_notes, "")
 
-         # Hatırlatmalar sekmesi - UZUNLAMASINA KARTLAR İÇİN VBoxLayout
+        # Hatırlatmalar sekmesi - yan yana iki kart
         self.tab_reminders = QWidget()
         self.container_reminders = QWidget(self.tab_reminders)
-        self.flow_reminders = QVBoxLayout(self.container_reminders)
-        self.flow_reminders.setContentsMargins(8, 8, 8, 8)
-        self.flow_reminders.setSpacing(8)
-        self.flow_reminders.addStretch()  # Alt kısımda boşluk için
+        self.flow_reminders = FlowLayout(
+            self.container_reminders, margin=8, hspacing=10, vspacing=10, columns=REMINDER_COLUMNS
+        )
         self.container_reminders.setLayout(self.flow_reminders)
         
         # Container boyutlarını ayarla
@@ -568,8 +570,7 @@ class HistoryWindow(QWidget):
         scroll_drawings.setFrameShape(QScrollArea.Shape.NoFrame)
         
         self.container_drawings = QWidget()
-        self.flow_drawings = FlowLayout(self.container_drawings)
-        self.flow_drawings.setSpacing(15)
+        self.flow_drawings = FlowLayout(self.container_drawings, hspacing=12, vspacing=12)
         scroll_drawings.setWidget(self.container_drawings)
         self.scroll_drawings = scroll_drawings  # Referansı sakla
         
@@ -600,17 +601,17 @@ class HistoryWindow(QWidget):
         self.pagination_bar.setObjectName("PaginationBar")
         pag_lay = QHBoxLayout(self.pagination_bar)
         pag_lay.setContentsMargins(8, 6, 8, 6)
-        self.btn_page_prev = QPushButton(" Önceki")
+        self.btn_page_prev = QPushButton(L(" Önceki"))
         self.btn_page_prev.setMinimumHeight(30)
         try:
             self.btn_page_prev.setIcon(svg_icon("assets/icons/chevron_left.svg"))
             self.btn_page_prev.setIconSize(QSize(16, 16))
         except Exception:
-            self.btn_page_prev.setText("‹ Önceki")
+            self.btn_page_prev.setText(L("‹ Önceki"))
         self.btn_page_prev.clicked.connect(lambda: self._goto_page(-1))
-        self.lbl_page = QLabel("Sayfa 1")
+        self.lbl_page = QLabel(L("Sayfa 1"))
         self.lbl_page.setAlignment(Qt.AlignCenter)
-        self.btn_page_next = QPushButton("Sonraki ")
+        self.btn_page_next = QPushButton(L("Sonraki "))
         self.btn_page_next.setMinimumHeight(30)
         try:
             self.btn_page_next.setIcon(svg_icon("assets/icons/chevron_right.svg"))
@@ -618,7 +619,7 @@ class HistoryWindow(QWidget):
             # İkon sağda olsun
             self.btn_page_next.setLayoutDirection(Qt.RightToLeft)
         except Exception:
-            self.btn_page_next.setText("Sonraki ›")
+            self.btn_page_next.setText(L("Sonraki ›"))
         self.btn_page_next.clicked.connect(lambda: self._goto_page(1))
         pag_lay.addWidget(self.btn_page_prev)
         pag_lay.addStretch(1)
@@ -814,7 +815,7 @@ class HistoryWindow(QWidget):
             v = i18n.t(key)
         except Exception:
             v = ""
-        return v if v and v != key else fallback
+        return v if v and v != key else L(fallback)
 
     # ---------- Sidebar / Arama / Pagination ----------
 
@@ -909,7 +910,6 @@ class HistoryWindow(QWidget):
             if w is not None:
                 w.hide()
                 w.deleteLater()
-        lay.addStretch()
 
     def _clear_snippet_cards(self):
         for w in list(getattr(self, "_snippet_cards", []) or []):
@@ -948,7 +948,7 @@ class HistoryWindow(QWidget):
     def _nav_label(key: str) -> str:
         for nav_key, label, _icon in NAV_ITEMS:
             if nav_key == key:
-                return label
+                return L(label)
         return ""
 
     # ---- Özel başlık çubuğu / çerçevesiz pencere ----
@@ -1086,7 +1086,7 @@ class HistoryWindow(QWidget):
         total = max(0, self._total_for_page)
         pages = max(1, (total + size - 1) // size) if total else 1
         page = min(self._page_index + 1, pages)
-        self.lbl_page.setText(f"Sayfa {page} / {pages}  ·  {total} öğe")
+        self.lbl_page.setText(L('Sayfa {0} / {1}  ·  {2} öğe').format(page, pages, total))
         self.btn_page_prev.setEnabled(self._page_index > 0)
         self.btn_page_next.setEnabled(self._page_index + 1 < pages)
 
@@ -1103,12 +1103,12 @@ class HistoryWindow(QWidget):
         else:
             self._schedule_page_reload()
 
-    def _page_offset_for_total(self, total: int) -> int:
+    def _page_offset_for_total(self, total: int, per_page: int = ITEMS_PER_PAGE) -> int:
         """Keep the current page valid after an item is deleted."""
         total = max(0, int(total or 0))
-        max_page_index = max(0, (total - 1) // ITEMS_PER_PAGE) if total else 0
+        max_page_index = max(0, (total - 1) // per_page) if total else 0
         self._page_index = min(max(0, self._page_index), max_page_index)
-        return self._page_index * ITEMS_PER_PAGE
+        return self._page_index * per_page
 
     def _purge_flow(self, flow) -> None:
         """FlowLayout içindeki tüm widget'ları anında temizle (orphan kalmasın)."""
@@ -1207,19 +1207,25 @@ class HistoryWindow(QWidget):
         if key in ("all", "text", "image", "files", "fav"):
             self._load_paginated_clips(key)
         elif key == "notes":
-            self._offset_notes = self._page_index * ITEMS_PER_PAGE
+            self._page_size_dynamic = ITEMS_PER_PAGE
+            self._total_for_page = int(self.storage.count_summary().get("notes", 0))
+            self._offset_notes = self._page_offset_for_total(self._total_for_page)
             self._no_more_notes = False
             self._clear_notes_flow()
             self._show_skeletons("notes", ITEMS_PER_PAGE)
             self._load_page("notes", first=True)
             self._clear_skeletons("notes")
+            self._update_pagination_label()
         elif key == "reminders":
-            self._offset_reminders = self._page_index * ITEMS_PER_PAGE
+            self._page_size_dynamic = REMINDERS_PER_PAGE
+            self._total_for_page = int(self.storage.count_summary().get("reminders", 0))
+            self._offset_reminders = self._page_offset_for_total(self._total_for_page, REMINDERS_PER_PAGE)
             self._no_more_reminders = False
             self._loading_reminders = False
             self._clear_reminder_cards()
             self._load_page("reminders", first=True)
             self._reminders_loaded = True
+            self._update_pagination_label()
         self._refresh_sidebar_counts()
 
     def _clear_notes_flow(self):
@@ -1388,7 +1394,7 @@ class HistoryWindow(QWidget):
         """Gelişmiş filtre panelini göster/gizle"""
         is_visible = self.filter_panel.isVisible()
         self.filter_panel.setVisible(not is_visible)
-        self.btn_toggle_filters.setText("🔍 Gelişmiş ▲" if not is_visible else "🔍 Gelişmiş ▼")
+        self.btn_toggle_filters.setText(L("🔍 Gelişmiş ▲") if not is_visible else L("🔍 Gelişmiş ▼"))
     
     def _on_search_changed(self, _text: str = ""):
         """Arama metni değiştiğinde"""
@@ -1587,8 +1593,18 @@ class HistoryWindow(QWidget):
         self._notifier = fn
 
     def refresh_texts(self):
+        for name in ("sidebar", "chip_bar", "title_bar", "pagination_bar", "filter_panel"):
+            part = getattr(self, name, None)
+            if part is not None:
+                i18n.retranslate(part)
+        try:
+            self.title_bar.set_section(self._nav_label(self._nav_key))
+        except Exception:
+            pass
+        if self.isVisible():
+            self._schedule_page_reload()
         self.setWindowTitle(self._tr("history.title", "ClipStack - History"))
-        self.search.setPlaceholderText("Ara... (Fuzzy search destekli)")
+        self.search.setPlaceholderText(L("Ara... (Fuzzy search destekli)"))
         self.btn_add_note.setText(self._tr("notes.add_button_label", "Add Note"))
         self.btn_clear_notes.setText(self._tr("notes.clear_all", "Clear All Notes"))
         self.btn_add_todo.setText(self._tr("todos.add_button_label", "Yeni Liste"))
@@ -1751,9 +1767,7 @@ class HistoryWindow(QWidget):
         except Exception:
             pass
         try:
-            # VBoxLayout için setGeometry gerekli değil
-            if which not in ("reminders",):
-                flow.setGeometry(container.rect())
+            flow.setGeometry(container.rect())
         except Exception:
             pass
 
@@ -1763,10 +1777,6 @@ class HistoryWindow(QWidget):
         
         if scroll and scroll.viewport():
             scroll.viewport().update()
-            
-        # Hatırlatmalar için özel güncelleme
-        if which == "reminders":
-            print(f"[DEBUG] _reflow_now: {len(self._reminder_cards) if hasattr(self, '_reminder_cards') else 0} hatırlatma kartı güncelleniyor")
 
     def _refresh_layouts(self):
         # Cards are never legitimate top-level windows. Reparenting must also
@@ -2054,8 +2064,7 @@ class HistoryWindow(QWidget):
                         self._add_note_card(r)
                     self._offset_notes += len(rows)
             else:  # reminders
-                limit = PRIME_COUNT if first else PAGE_SIZE
-                rows = self.storage.list_reminders(limit=limit, offset=self._offset_reminders)
+                rows = self.storage.list_reminders(limit=REMINDERS_PER_PAGE, offset=self._offset_reminders)
                 if not rows:
                     self._no_more_reminders = True
                 else:
@@ -2452,7 +2461,7 @@ class HistoryWindow(QWidget):
             for which in ("all", "text", "image", "files", "fav"):
                 self._clear_clip_flow(which)
             self._no_results_widget.setVisible(True)
-            self._no_results_label.setText(f"'{query}' için sonuç bulunamadı")
+            self._no_results_label.setText(L("'{0}' için sonuç bulunamadı").format(query))
             self.scroll_all.setVisible(False)
             self._refresh_layouts()
             return
@@ -2467,7 +2476,7 @@ class HistoryWindow(QWidget):
         print(f"[ERROR] Veritabanı araması hatası: {message}")
         self._search_loading_widget.setVisible(False)
         self._no_results_widget.setVisible(True)
-        self._no_results_label.setText("Arama sırasında bir hata oluştu")
+        self._no_results_label.setText(L("Arama sırasında bir hata oluştu"))
 
     def _on_search_worker_finished(self, worker: SearchWorker):
         if self._search_thread is worker:
@@ -2568,16 +2577,16 @@ class HistoryWindow(QWidget):
             return
         text = row.get("text_content") or row.get("html_content") or ""
         if not text:
-            QMessageBox.information(self, "Snippet", "Bu öğeden snippet oluşturulamaz.")
+            QMessageBox.information(self, L("Snippet"), L("Bu öğeden snippet oluşturulamaz."))
             return
-        title = row.get("custom_title") or (text.splitlines()[0][:40] if text else "Snippet")
+        title = row.get("custom_title") or (text.splitlines()[0][:40] if text else L("Snippet"))
         try:
             from ..smart_content import detect_language
             lang = detect_language(text)
         except Exception:
             lang = "text"
         self.storage.add_snippet(title, text, lang, tags=row.get("tags") or "")
-        QMessageBox.information(self, "Snippet", "Snippet olarak kaydedildi.")
+        QMessageBox.information(self, L("Snippet"), L("Snippet olarak kaydedildi."))
         try:
             self._load_snippets()
         except Exception:
@@ -2667,8 +2676,8 @@ class HistoryWindow(QWidget):
             if probe_text and not ensure_sensitive_access(self.settings, probe_text, self):
                 QMessageBox.warning(
                     self,
-                    "Erişim Engellendi",
-                    "Bu içerik hassas veri içeriyor. Kopyalamak için doğrulama gerekli."
+                    L("Erişim Engellendi"),
+                    L("Bu içerik hassas veri içeriyor. Kopyalamak için doğrulama gerekli.")
                 )
                 return
 
@@ -2722,7 +2731,7 @@ class HistoryWindow(QWidget):
             self.storage.delete_item(row_id)
         except Exception as exc:
             print(f"[ERROR] clip delete failed ({row_id}): {exc}")
-            QMessageBox.warning(self, "Hata", "İçerik silinemedi.")
+            QMessageBox.warning(self, L("Hata"), L("İçerik silinemedi."))
             return
 
         # Silinen kart hangi sekmede olursa olsun mevcut sayfayı DB'den tekrar
@@ -2875,7 +2884,7 @@ class HistoryWindow(QWidget):
             self._reflow_now("notes")
 
     def import_note(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "Notu İçe Aktar", "", "JSON Dosyası (*.json)")
+        file_path, _ = QFileDialog.getOpenFileName(self, L("Notu İçe Aktar"), "", L("JSON Dosyası (*.json)"))
         if file_path:
             ok = False
             try:
@@ -2885,11 +2894,11 @@ class HistoryWindow(QWidget):
 
                 source = Path(file_path)
                 if source.stat().st_size > 10 * 1024 * 1024:
-                    raise ValueError("Not dosyası 10 MB sınırını aşıyor.")
+                    raise ValueError(L("Not dosyası 10 MB sınırını aşıyor."))
                 data = json.loads(source.read_text(encoding="utf-8"))
                 notes = data.get("notes", []) if isinstance(data, dict) and "notes" in data else [data]
                 if not isinstance(notes, list) or len(notes) > 10_000:
-                    raise ValueError("Geçersiz not dosyası.")
+                    raise ValueError(L("Geçersiz not dosyası."))
                 imported = 0
                 for note in notes:
                     if not isinstance(note, dict):
@@ -2904,13 +2913,13 @@ class HistoryWindow(QWidget):
                     imported += 1
                 ok = imported > 0
             except Exception as exc:
-                QMessageBox.warning(self, "Hata", f"Not dosyası içe aktarılamadı:\n{exc}")
+                QMessageBox.warning(self, L("Hata"), L('Not dosyası içe aktarılamadı:\n{0}').format(exc))
                 return
             if ok:
                 self.reload_items()
-                QMessageBox.information(self, "Başarılı", "Not başarıyla eklendi.")
+                QMessageBox.information(self, L("Başarılı"), L("Not başarıyla eklendi."))
             elif not ok:
-                QMessageBox.warning(self, "Hata", "Not eklenirken hata oluştu.")
+                QMessageBox.warning(self, L("Hata"), L("Not eklenirken hata oluştu."))
 
     def _add_reminder_dialog(self):
         """Yeni hatırlatma dialog'u aç"""
@@ -2923,50 +2932,26 @@ class HistoryWindow(QWidget):
         # DB'ye ekle
         from datetime import datetime
         created_at = datetime.now().isoformat()
-        row = None
         try:
-            row = self.storage.add_reminder(
+            self.storage.add_reminder(
                 title=data["title"],
                 description=data["description"],
                 reminder_time=data["reminder_time"],
                 repeat_type=data["repeat_type"],
                 created_at=created_at
             )
-        except Exception:
-            row = None
+        except Exception as exc:
+            print(f"[ERROR] Hatırlatma eklenemedi: {exc}")
+            QMessageBox.warning(self, L("Hata"), L("Hatırlatma eklenemedi: {0}").format(exc))
+            return
         
-        if row is None:
-            try:
-                rows = self.storage.list_reminders(limit=1, offset=0)
-                row = rows[0] if rows else {
-                    "id": -1, 
-                    "title": data["title"],
-                    "description": data["description"],
-                    "reminder_time": data["reminder_time"],
-                    "repeat_type": data["repeat_type"],
-                    "is_active": 1,
-                    "created_at": created_at
-                }
-            except Exception:
-                return
-        
-        # UI'ye ekle
-        self._add_reminder_card(row)
-        self.apply_filter(self.search.text())
-        
-        # Hatırlatmalar sekmesindeyse en üste kaydır
-        if self.tabs.currentWidget() is self.tab_reminders:
-            sb = self.scroll_reminders.verticalScrollBar()
-            sb.setValue(sb.minimum())
-        
-        QTimer.singleShot(0, lambda: self._reflow_now("reminders"))
-        QTimer.singleShot(50, lambda: self._reflow_now("reminders"))
+        self._refresh_reminders()
         
         if self._toast and self.settings.get("show_toast", True):
             self._toast.show_message(self._tr("reminders.added", "Hatırlatma eklendi."))
 
     def _add_reminder_card(self, row):
-        """Hatırlatma kartı ekle - VBoxLayout için"""
+        """Hatırlatma kartını ızgaranın sonuna ekle"""
         if not hasattr(self, "_reminder_cards"):
             self._reminder_cards = []
 
@@ -2981,13 +2966,7 @@ class HistoryWindow(QWidget):
         w.on_delete_requested.connect(self._delete_reminder)
         w.on_toggle_requested.connect(self._toggle_reminder)
 
-        layout_count = self.flow_reminders.count()
-        if layout_count > 0:
-            insert_at = max(0, layout_count - 1)
-            self.flow_reminders.insertWidget(insert_at, w)
-        else:
-            self.flow_reminders.addWidget(w)
-
+        self.flow_reminders.addWidget(w)
         self._reminder_cards.append(w)
         w.setAttribute(Qt.WA_StyledBackground, True)
         w.setVisible(True)
@@ -3026,34 +3005,8 @@ class HistoryWindow(QWidget):
         except Exception:
             pass
         
-        # UI'yi güncelle
-        w = next((card for card in self._reminder_cards if card.reminder_id == reminder_id), None)
-        if w:
-            # Widget'ı yeniden oluştur
-            card_idx = self._reminder_cards.index(w)
-            layout_idx = self.flow_reminders.indexOf(w)
-            
-            self.flow_reminders.removeWidget(w)
-            w.hide()
-            w.deleteLater()
-            self._reminder_cards.remove(w)
-            
-            # Yeni widget ekle
-            new_reminder = self.storage.get_reminder(reminder_id)
-            if new_reminder:
-                new_w = ReminderWidget(new_reminder, self.container_reminders)
-                new_w.on_edit_requested.connect(self._edit_reminder)
-                new_w.on_delete_requested.connect(self._delete_reminder)
-                new_w.on_toggle_requested.connect(self._toggle_reminder)
-                
-                # Aynı pozisyona ekle
-                self.flow_reminders.insertWidget(layout_idx, new_w)
-                self._reminder_cards.insert(card_idx, new_w)
-                
-                q = (self.search.text() or "").lower().strip()
-                lbls = new_w.findChildren(QLabel)
-                full_text = " ".join([(l.text() or "") for l in lbls]).lower() if lbls else ""
-                new_w.setVisible((q in full_text) if q else True)
+        # Zaman değişince sıra da değişebilir
+        self._refresh_reminders()
         
         if self._toast and self.settings.get("show_toast", True):
             self._toast.show_message(self._tr("reminders.updated", "Hatırlatma güncellendi."))
@@ -3075,19 +3028,15 @@ class HistoryWindow(QWidget):
         except Exception:
             pass
         
-        # UI'den kaldır
-        w = next((card for card in self._reminder_cards if card.reminder_id == reminder_id), None)
-        if w:
-            try:
-                self.flow_reminders.removeWidget(w)
-            except Exception:
-                pass
-            if w in self._reminder_cards:
-                self._reminder_cards.remove(w)
-            w.hide()
-            w.deleteLater()
-        
-        self._reflow_now("reminders")
+        self._refresh_reminders()
+
+    def _refresh_reminders(self):
+        """Ekleme/düzenleme/silme sonrası sayfayı, sayacı ve sıralamayı yenile."""
+        if self._nav_key == "reminders":
+            self._reload_current_page()
+            self._reflow_now("reminders")
+        else:
+            self._refresh_sidebar_counts()
 
     def _toggle_reminder(self, reminder_id: int, is_active: bool):
         """Hatırlatmayı aktif/pasif yap"""
@@ -3118,18 +3067,8 @@ class HistoryWindow(QWidget):
         except Exception:
             pass
         
-        # UI'ı temizle
-        for w in list(self._reminder_cards):
-            try:
-                self.flow_reminders.removeWidget(w)
-            except Exception:
-                pass
-            w.hide()
-            w.deleteLater()
-        self._reminder_cards.clear()
-        self._offset_reminders = 0
-        self._no_more_reminders = False
-        self._reflow_now("reminders")
+        self._page_index = 0
+        self._refresh_reminders()
 
     def on_reminder_time_updated(self, reminder: dict):
         """Hatırlatma tetiklendiğinde veya zamanı değiştiğinde UI'ı güncelle"""
@@ -3202,14 +3141,14 @@ class HistoryWindow(QWidget):
         from PySide6.QtWidgets import QApplication
         clipboard = QApplication.clipboard()
         clipboard.setText(code)
-        self._toast.show_message("✓ Kod kopyalandı")
+        self._toast.show_message(L("✓ Kod kopyalandı"))
     
     def _delete_snippet(self, snippet_id: int):
         """Snippet sil"""
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Question)
-        mb.setWindowTitle("Snippet Sil")
-        mb.setText("Bu snippet'i silmek istediğinize emin misiniz?")
+        mb.setWindowTitle(L("Snippet Sil"))
+        mb.setText(L("Bu snippet'i silmek istediğinize emin misiniz?"))
         mb.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         
         if mb.exec() != QMessageBox.Yes:
@@ -3317,8 +3256,8 @@ class HistoryWindow(QWidget):
         """Tüm snippet'leri sil"""
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Warning)
-        mb.setWindowTitle("Tüm Snippet'leri Sil")
-        mb.setText("Tüm snippet'leri silmek istediğinize emin misiniz?")
+        mb.setWindowTitle(L("Tüm Snippet'leri Sil"))
+        mb.setText(L("Tüm snippet'leri silmek istediğinize emin misiniz?"))
         mb.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
         
         if mb.exec() != QMessageBox.Yes:
@@ -3378,7 +3317,7 @@ class HistoryWindow(QWidget):
     def _prompt_new_todo_list_data(self) -> tuple[str, list[str]] | tuple[None, None]:
         """Yeni liste için isim ve başlangıç görevlerini al."""
         dialog = QDialog(self)
-        dialog.setWindowTitle("Yeni Liste")
+        dialog.setWindowTitle(L("Yeni Liste"))
         dialog.setModal(True)
         dialog.resize(480, 320)
 
@@ -3386,20 +3325,20 @@ class HistoryWindow(QWidget):
         form = QFormLayout()
 
         txt_name = QLineEdit()
-        txt_name.setPlaceholderText("Liste adı")
-        form.addRow("Liste adı:", txt_name)
+        txt_name.setPlaceholderText(L("Liste adı"))
+        form.addRow(L("Liste adı:"), txt_name)
 
         txt_tasks = QPlainTextEdit()
-        txt_tasks.setPlaceholderText("Her satıra bir görev yazın")
+        txt_tasks.setPlaceholderText(L("Her satıra bir görev yazın"))
         txt_tasks.setTabChangesFocus(True)
         txt_tasks.setMinimumHeight(180)
-        form.addRow("Başlangıç görevleri:", txt_tasks)
+        form.addRow(L("Başlangıç görevleri:"), txt_tasks)
         layout.addLayout(form)
 
         btn_row = QHBoxLayout()
         btn_row.addStretch()
-        btn_cancel = QPushButton("İptal")
-        btn_ok = QPushButton("Oluştur")
+        btn_cancel = QPushButton(L("İptal"))
+        btn_ok = QPushButton(L("Oluştur"))
         btn_ok.setDefault(True)
         btn_cancel.clicked.connect(dialog.reject)
         btn_ok.clicked.connect(dialog.accept)
@@ -3426,15 +3365,15 @@ class HistoryWindow(QWidget):
                 self.storage.add_todo(list_id, task)
             self._reload_todo_cards()
             if self._toast:
-                self._toast.show_message("✅ Liste oluşturuldu!")
+                self._toast.show_message(L("✅ Liste oluşturuldu!"))
         except Exception as e:
-            QMessageBox.critical(self, "Hata", f"Liste oluşturma hatası: {e}")
+            QMessageBox.critical(self, L("Hata"), L('Liste oluşturma hatası: {0}').format(e))
     
     def _delete_todo_list(self, list_id: int):
         """Todo listesi sil"""
         self._reload_todo_cards()
         if self._toast:
-            self._toast.show_message("🗑️ Liste silindi")
+            self._toast.show_message(L("🗑️ Liste silindi"))
 
     def _clear_all_todo_lists(self):
         """Tüm todo listelerini sil."""
@@ -3443,8 +3382,8 @@ class HistoryWindow(QWidget):
 
         reply = QMessageBox.question(
             self,
-            "Tümünü Sil",
-            "Tüm listeleri ve görevleri silmek istediğinize emin misiniz?",
+            L("Tümünü Sil"),
+            L("Tüm listeleri ve görevleri silmek istediğinize emin misiniz?"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         )
         if reply != QMessageBox.StandardButton.Yes:
@@ -3455,9 +3394,9 @@ class HistoryWindow(QWidget):
                 self.storage.delete_todo_list(int(list_data["id"]))
             self._reload_todo_cards()
             if self._toast:
-                self._toast.show_message("🗑️ Tüm listeler silindi")
+                self._toast.show_message(L("🗑️ Tüm listeler silindi"))
         except Exception as e:
-            QMessageBox.critical(self, "Hata", f"Listeler silinemedi: {e}")
+            QMessageBox.critical(self, L("Hata"), L('Listeler silinemedi: {0}').format(e))
     
     # ==================== ÇİZİM İŞLEMLERİ ====================
     
@@ -3581,7 +3520,7 @@ class HistoryWindow(QWidget):
         img_b64 = base64.b64encode(img_bytes).decode("utf-8")
         
         # Veritabanına kaydet
-        drawing_id = self.storage.add_drawing(img_b64, "Yeni Çizim")
+        drawing_id = self.storage.add_drawing(img_b64, L("Yeni Çizim"))
         
         # Modal aç
         modal = DrawingModal(drawing_id, self.storage, self)
@@ -3617,7 +3556,7 @@ class HistoryWindow(QWidget):
             # Yeni kart ekle
             self._add_drawing_card(drawing)
         
-        self._toast.show_message("✅ Çizim kaydedildi!")
+        self._toast.show_message(L("✅ Çizim kaydedildi!"))
     
     def _on_drawing_created(self, drawing_id: int):
         """Yeni çizim oluşturuldu (eski uyumluluk için)"""
@@ -3640,14 +3579,14 @@ class HistoryWindow(QWidget):
                 # Kartı güncelle
                 w.drawing = drawing
                 w._load_thumbnail()
-                self._toast.show_message("✅ Çizim güncellendi!")
+                self._toast.show_message(L("✅ Çizim güncellendi!"))
     
     def _clear_all_drawings(self):
         """Tüm çizimleri temizle"""
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Icon.Warning)
-        mb.setWindowTitle("Tüm Çizimleri Sil")
-        mb.setText("Tüm çizimleri silmek istediğinize emin misiniz?")
+        mb.setWindowTitle(L("Tüm Çizimleri Sil"))
+        mb.setText(L("Tüm çizimleri silmek istediğinize emin misiniz?"))
         mb.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         
         if mb.exec() != QMessageBox.StandardButton.Yes:
@@ -3662,16 +3601,16 @@ class HistoryWindow(QWidget):
                 w.deleteLater()
             
             self._drawing_cards.clear()
-            self._toast.show_message("✅ Tüm çizimler silindi!")
+            self._toast.show_message(L("✅ Tüm çizimler silindi!"))
         except Exception as e:
-            QMessageBox.critical(self, "Hata", f"Silme hatası: {e}")
+            QMessageBox.critical(self, L("Hata"), L('Silme hatası: {0}').format(e))
     
     def _delete_drawing(self, drawing_id: int):
         """Çizim sil"""
         mb = QMessageBox(self)
         mb.setIcon(QMessageBox.Icon.Question)
-        mb.setWindowTitle("Çizim Sil")
-        mb.setText("Bu çizimi silmek istediğinize emin misiniz?")
+        mb.setWindowTitle(L("Çizim Sil"))
+        mb.setText(L("Bu çizimi silmek istediğinize emin misiniz?"))
         mb.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
         
         if mb.exec() != QMessageBox.StandardButton.Yes:
@@ -3685,4 +3624,4 @@ class HistoryWindow(QWidget):
             self._drawing_cards.remove(w)
             w.hide()
             w.deleteLater()
-            self._toast.show_message("🗑️ Çizim silindi")
+            self._toast.show_message(L("🗑️ Çizim silindi"))

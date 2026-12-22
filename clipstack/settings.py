@@ -1,6 +1,9 @@
 from __future__ import annotations
 import json
+import os
+import time
 from pathlib import Path
+from .windows_package import is_packaged
 
 # Bellekte tutulan, asla diske yazılmayan anahtarlar
 _EPHEMERAL_KEYS = frozenset({
@@ -48,6 +51,7 @@ class Settings:
     def __init__(self, path: Path):
         self.path = Path(path)
         self._ephemeral: dict = {}  # yalnızca bellek
+        self.load_failed = False    # ayar dosyası ve yedeği okunamadı
         self._data = {
             "first_run": True,
             "language": "tr",
@@ -62,7 +66,7 @@ class Settings:
             "show_toast": True,
             "tray_icon": "assets/icons/tray/tray1.svg",  # .svg olarak güncellendi
             "tray_notifications": True,
-            "launch_at_startup": True,
+            "launch_at_startup": not is_packaged(),
             "hotkey": "windows+v",
             "hotkey_screenshot": "ctrl+shift+s",  # Tam ekran screenshot
             "hotkey_paste_cycle": "ctrl+alt+v",   # Basılı tut + V V V: son içerikler arasında dolaş
@@ -93,7 +97,7 @@ class Settings:
             "hotkey_ocr": "ctrl+shift+t",             # Ekran bölgesinden OCR kısayolu
             "windows_hello_enabled": False,           # Windows Hello ile iki faktörlü doğrulama
             "biometric_lock_on_startup": False,       # Başlangıçta kilit ekranı göster
-            "biometric_lock_timeout": 15,             # Süre (dakika) sonra tekrar kilitle (0=kapalı)
+            "biometric_lock_timeout": 0,              # Hareketsizlikte kilitle, dakika (0=kapalı)
             "sensitive_data_detection": True,         # Hassas veri algılama aktif
             "mask_credit_cards": True,                # Kredi kartlarını maskele
             "mask_passwords": True,                   # Şifreleri maskele
@@ -102,7 +106,7 @@ class Settings:
             "mask_phones": False,                     # Telefon numaralarını maskele
             "mask_tc_ids": True,                      # TC kimlik numaralarını maskele
             "mask_ibans": True,                       # IBAN numaralarını maskele
-            "block_sensitive_data": False,            # Hassas veri içeren metinleri hiç kaydetme
+            "block_sensitive_data": is_packaged(),    # Hassas veri içeren metinleri hiç kaydetme
             "exclude_apps_enabled": True,
             "excluded_apps": "keepass.exe,keepassxc.exe,1password.exe,bitwarden.exe,lastpass.exe",
             "auto_clear_clipboard_seconds": 30,       # 0=kapalı
@@ -111,13 +115,56 @@ class Settings:
             "sidebar_collapsed": False,
         }
 
+    @property
+    def backup_path(self) -> Path:
+        return self.path.with_suffix(".json.bak")
+
+    def _read_file(self) -> dict | None:
+        """Ayar dosyasını oku; bozuksa yedeğe dön, o da yoksa load_failed işaretle."""
+        for path in (self.path, self.backup_path):
+            try:
+                loaded = json.loads(path.read_text("utf-8"))
+                if isinstance(loaded, dict):
+                    if path != self.path:
+                        print("[SETTINGS] Ayar dosyası bozuk; yedekten yüklendi")
+                    return loaded
+            except Exception:
+                continue
+        try:
+            # Bozuk dosyayı elle kurtarılabilsin diye sakla
+            os.replace(self.path, self.path.with_suffix(".json.corrupt"))
+        except OSError:
+            pass
+        self.load_failed = True
+        return None
+
+    @staticmethod
+    def _write_atomic(path: Path, text: str) -> None:
+        temp = path.with_name(f".{path.name}.tmp")
+        with open(temp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        for attempt in range(5):
+            try:
+                os.replace(temp, path)
+                return
+            except PermissionError:
+                # Virüs tarayıcı vb. dosyayı kısa süre kilitleyebilir
+                if attempt == 4:
+                    raise
+                time.sleep(0.05)
+
     def load(self):
         migrated_protected = {}
-        if not self.path.exists():
+        has_file = self.path.exists() or self.backup_path.exists()
+        if not has_file:
             self._data["language"] = initial_language()
-        if self.path.exists():
+        if has_file:
             try:
-                loaded = json.loads(self.path.read_text("utf-8"))
+                loaded = self._read_file()
+                if self.load_failed:
+                    self._data["language"] = initial_language()
                 if isinstance(loaded, dict):
                     if "language" not in loaded:
                         loaded["language"] = initial_language()
@@ -161,7 +208,12 @@ class Settings:
             k: v for k, v in self._data.items()
             if k not in _EPHEMERAL_KEYS and k not in _SENSITIVE_PERSIST_KEYS
         }
-        self.path.write_text(json.dumps(to_save, ensure_ascii=False, indent=2), encoding="utf-8")
+        payload = json.dumps(to_save, ensure_ascii=False, indent=2)
+        self._write_atomic(self.path, payload)
+        try:
+            self._write_atomic(self.backup_path, payload)
+        except OSError:
+            pass
         try:
             from .secure_storage import write_protected_file
             protected_values = {

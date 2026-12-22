@@ -4,6 +4,7 @@ Kredi kartı, şifre, email vb. hassas bilgileri tespit eder
 """
 import re
 from typing import Tuple, List, Dict
+from .i18n import L
 
 
 class SensitiveDataDetector:
@@ -19,18 +20,35 @@ class SensitiveDataDetector:
     )
     
     # Yaygın şifre kalıpları
+    # Değer satır sonuna kadar alınır: parola boşluk içerebilir. Aynı satırdaki
+    # ikinci "ad: değer" çifti (virgül, noktalı virgül, & sonrası) dışarıda kalır.
     PASSWORD_PATTERNS = [
-        re.compile(r'password\s*[:=]\s*[^\s]+', re.IGNORECASE),
-        re.compile(r'pass\s*[:=]\s*[^\s]+', re.IGNORECASE),
-        re.compile(r'pwd\s*[:=]\s*[^\s]+', re.IGNORECASE),
-        re.compile(r'şifre\s*[:=]\s*[^\s]+', re.IGNORECASE),
-        re.compile(r'parola\s*[:=]\s*[^\s]+', re.IGNORECASE),
+        re.compile(
+            r'(?<![^\W_])(?:password|passwd|passphrase|pass|pwd|şifre|sifre|parola)["\']?\s*[:=]\s*'
+            r'[^\r\n]+?(?=\s*(?:[,;&]\s*["\']?\w[\w .-]*["\']?\s*[:=]|$))',
+            re.IGNORECASE | re.MULTILINE,
+        ),
     ]
     
     # API Keys / Tokens
     API_KEY_PATTERN = re.compile(
-        r'(?:api[_-]?key|api[_-]?token|access[_-]?token|secret[_-]?key)\s*[:=]\s*[\'"]?([a-zA-Z0-9_\-]{20,})[\'"]?',
+        r'(?:api[_-]?key|api[_-]?token|access[_-]?token|secret[_-]?key|client[_-]?secret|secret[_-]?access[_-]?key)'
+        r'["\']?\s*[:=]\s*["\']?([a-zA-Z0-9_\-./+=]{20,})["\']?',
         re.IGNORECASE
+    )
+
+    # Etiketi olmasa da biçiminden tanınan anahtarlar
+    TOKEN_PATTERN = re.compile(
+        r'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|\Z)'
+        r'|\bgh[pousr]_[A-Za-z0-9]{36,}\b'
+        r'|\bgithub_pat_[A-Za-z0-9_]{50,}\b'
+        r'|\bglpat-[A-Za-z0-9_-]{20,}'
+        r'|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b'
+        r'|\bAIza[A-Za-z0-9_-]{35}'
+        r'|\bxox[abeoprs]-[A-Za-z0-9-]{10,}'
+        r'|\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}\b'
+        r'|\bsk-[A-Za-z0-9_-]{20,}'
+        r'|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'
     )
     
     # Email adresleri
@@ -98,7 +116,7 @@ class SensitiveDataDetector:
         
         # API Keys
         if self.mask_api_keys:
-            api_keys = self.API_KEY_PATTERN.findall(text)
+            api_keys = self.TOKEN_PATTERN.findall(text) + self.API_KEY_PATTERN.findall(text)
             if api_keys:
                 detected['api_keys'] = api_keys
         
@@ -148,9 +166,9 @@ class SensitiveDataDetector:
         # Hangi türler tespit edildi
         types = []
         if 'credit_cards' in detected:
-            types.append("kredi kartı")
+            types.append(L("kredi kartı"))
         if 'passwords' in detected:
-            types.append("şifre")
+            types.append(L("şifre"))
         if 'api_keys' in detected:
             types.append("API key")
         if 'emails' in detected:
@@ -158,12 +176,12 @@ class SensitiveDataDetector:
         if 'phones' in detected:
             types.append("telefon")
         if 'tc_ids' in detected:
-            types.append("TC kimlik")
+            types.append(L("TC kimlik"))
         if 'ibans' in detected:
             types.append("IBAN")
         
         if types:
-            reason = f"Hassas veri tespit edildi: {', '.join(types)}"
+            reason = L('Hassas veri tespit edildi: {0}').format(', '.join(types))
             return True, reason
         
         return False, ""
@@ -200,7 +218,7 @@ class SensitiveDataDetector:
         # API Keys
         if 'api_keys' in detected:
             for key in detected['api_keys']:
-                masked = f"{'*' * len(key)}"
+                masked = '*' * min(len(key), 40)
                 masked_text = masked_text.replace(key, masked)
         
         # Email
@@ -225,7 +243,7 @@ class SensitiveDataDetector:
         if 'ibans' in detected:
             for iban in detected['ibans']:
                 masked = f"TR** **** **** **** **** **** {iban[-2:]}"
-                masked_text = masked_text.replace(iban.replace(' ', ''), masked)
+                masked_text = masked_text.replace(iban, masked)
         
         return masked_text, True
     
@@ -237,14 +255,9 @@ class SensitiveDataDetector:
     
     def _mask_password(self, pwd_text: str) -> str:
         """Şifre içeren metni maskele"""
-        # "password: 12345" -> "password: *****"
-        parts = pwd_text.split(':', 1)
-        if len(parts) == 2:
-            return f"{parts[0]}: {'*' * 8}"
-        parts = pwd_text.split('=', 1)
-        if len(parts) == 2:
-            return f"{parts[0]}= {'*' * 8}"
-        return '*' * 8
+        # "password: 12345" -> "password: ********", "pwd=1:2" -> "pwd= ********"
+        match = re.match(r'[^:=]*[:=]', pwd_text)
+        return f"{match.group(0)} {'*' * 8}" if match else '*' * 8
     
     def _mask_email(self, email: str) -> str:
         """Email adresini maskele"""
@@ -385,7 +398,7 @@ def verify_totp_for_sensitive(settings, parent_widget=None) -> bool:
         
         # Doğrulama dialogu göster
         from .ui.totp_dialog import TOTPVerifyDialog
-        dialog = TOTPVerifyDialog(settings, parent_widget, "Hassas Veri Erişimi")
+        dialog = TOTPVerifyDialog(settings, parent_widget, L("Hassas Veri Erişimi"))
         
         if dialog.exec() and dialog.is_verified():
             return True

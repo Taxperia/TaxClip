@@ -12,6 +12,7 @@ from PySide6.QtGui import QFont, QPixmap, QColor, QPainter, QPainterPath, QLinea
 from datetime import datetime
 
 from ..totp_manager import TOTPManager
+from ..i18n import L
 
 
 # Son kullanilan kodlari takip et (replay attack onleme)
@@ -41,7 +42,7 @@ class TOTPVerifyDialog(QDialog):
         self.totp = TOTPManager(settings)
         self._verified = False
         
-        self.setWindowTitle(title)
+        self.setWindowTitle(L(title))
         self.setFixedSize(440, 380)
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() | Qt.WindowStaysOnTopHint | Qt.FramelessWindowHint)
@@ -90,13 +91,13 @@ class TOTPVerifyDialog(QDialog):
         icon_label.setAlignment(Qt.AlignCenter)
         layout.addWidget(icon_label)
         
-        title = QLabel("İki Faktörlü Doğrulama")
+        title = QLabel(L("İki Faktörlü Doğrulama"))
         title.setFont(QFont("Segoe UI", 18, QFont.Bold))
         title.setAlignment(Qt.AlignCenter)
         title.setStyleSheet("color: #e0e0e0; margin: 0; padding: 0;")
         layout.addWidget(title)
         
-        desc = QLabel("Google Authenticator uygulamanızdaki\n6 haneli kodu girin")
+        desc = QLabel(L("Google Authenticator uygulamanızdaki\n6 haneli kodu girin"))
         desc.setAlignment(Qt.AlignCenter)
         desc.setStyleSheet("color: rgba(255,255,255,0.5); font-size: 12px; margin-bottom: 8px;")
         layout.addWidget(desc)
@@ -150,7 +151,7 @@ class TOTPVerifyDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
         
-        btn_cancel = QPushButton("İptal")
+        btn_cancel = QPushButton(L("İptal"))
         btn_cancel.setFixedHeight(44)
         btn_cancel.setMinimumWidth(110)
         btn_cancel.setCursor(Qt.PointingHandCursor)
@@ -172,7 +173,7 @@ class TOTPVerifyDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(btn_cancel)
         
-        self.btn_verify = QPushButton("✓  Doğrula")
+        self.btn_verify = QPushButton(L("✓  Doğrula"))
         self.btn_verify.setFixedHeight(44)
         self.btn_verify.setMinimumWidth(150)
         self.btn_verify.setEnabled(False)
@@ -217,7 +218,7 @@ class TOTPVerifyDialog(QDialog):
         if len(code) != 6:
             return
         if _is_code_recently_used(code):
-            self.lbl_error.setText("⚠️ Bu kod zaten kullanıldı, yeni kod bekleyin")
+            self.lbl_error.setText(L("⚠️ Bu kod zaten kullanıldı, yeni kod bekleyin"))
             self.txt_code.selectAll()
             self.txt_code.setFocus()
             return
@@ -229,9 +230,9 @@ class TOTPVerifyDialog(QDialog):
         else:
             retry_after = self.totp.retry_after_seconds()
             if retry_after:
-                self.lbl_error.setText(f"⏳ Çok fazla hatalı deneme. {retry_after} saniye bekleyin")
+                self.lbl_error.setText(L('⏳ Çok fazla hatalı deneme. {0} saniye bekleyin').format(retry_after))
             else:
-                self.lbl_error.setText("❌ Geçersiz kod, tekrar deneyin")
+                self.lbl_error.setText(L("❌ Geçersiz kod, tekrar deneyin"))
             self.txt_code.selectAll()
             self.txt_code.setFocus()
             self._shake()
@@ -279,7 +280,7 @@ class TOTPSetupDialog(QDialog):
         self.totp = TOTPManager(settings)
         self._secret = None
         
-        self.setWindowTitle("2FA Kurulumu")
+        self.setWindowTitle(L("2FA Kurulumu"))
         self.setFixedSize(500, 680)
         self.setModal(True)
         self.setWindowFlags(self.windowFlags() | Qt.FramelessWindowHint)
@@ -323,7 +324,7 @@ class TOTPSetupDialog(QDialog):
         
         layout.addSpacing(6)
         
-        title = QLabel("2FA Kurulumu")
+        title = QLabel(L("2FA Kurulumu"))
         title.setFont(QFont("Segoe UI", 18, QFont.Bold))
         title.setAlignment(Qt.AlignCenter)
         title.setStyleSheet("color: #e0e0e0;")
@@ -331,11 +332,11 @@ class TOTPSetupDialog(QDialog):
         
         steps_style = "color: rgba(255,255,255,0.6); font-size: 12px; padding: 2px 0;"
         
-        step1 = QLabel("1. Google Authenticator'ı telefonunuza indirin")
+        step1 = QLabel(L("1. Google Authenticator'ı telefonunuza indirin"))
         step1.setStyleSheet(steps_style)
         layout.addWidget(step1)
         
-        step2 = QLabel("2. Aşağıdaki QR kodu tarayın veya kodu girin")
+        step2 = QLabel(L("2. Aşağıdaki QR kodu tarayın veya kodu girin"))
         step2.setStyleSheet(steps_style)
         layout.addWidget(step2)
         
@@ -377,7 +378,7 @@ class TOTPSetupDialog(QDialog):
         
         layout.addSpacing(4)
         
-        step3 = QLabel("3. Doğrulama kodunu girin")
+        step3 = QLabel(L("3. Doğrulama kodunu girin"))
         step3.setStyleSheet(steps_style)
         layout.addWidget(step3)
         
@@ -428,7 +429,7 @@ class TOTPSetupDialog(QDialog):
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(12)
         
-        btn_cancel = QPushButton("İptal")
+        btn_cancel = QPushButton(L("İptal"))
         btn_cancel.setFixedHeight(44)
         btn_cancel.setMinimumWidth(110)
         btn_cancel.setCursor(Qt.PointingHandCursor)
@@ -448,7 +449,7 @@ class TOTPSetupDialog(QDialog):
         btn_cancel.clicked.connect(self.reject)
         btn_layout.addWidget(btn_cancel)
         
-        self.btn_activate = QPushButton("✓  Aktifleştir")
+        self.btn_activate = QPushButton(L("✓  Aktifleştir"))
         self.btn_activate.setFixedHeight(44)
         self.btn_activate.setMinimumWidth(150)
         self.btn_activate.setEnabled(False)
@@ -482,13 +483,13 @@ class TOTPSetupDialog(QDialog):
     
     def _generate_qr(self):
         if not self.totp.is_available():
-            self.lbl_qr.setText("pyotp yüklü değil\npip install pyotp")
+            self.lbl_qr.setText(L("pyotp yüklü değil\npip install pyotp"))
             return
         
         self._secret = self.totp.generate_secret()
         
         formatted = ' '.join([self._secret[i:i+4] for i in range(0, len(self._secret), 4)])
-        self.lbl_manual.setText(f"Manuel kod: {formatted}")
+        self.lbl_manual.setText(L('Manuel kod: {0}').format(formatted))
         
         if self.totp.is_qrcode_available():
             qr_bytes = self.totp.get_qrcode_image()
@@ -498,9 +499,9 @@ class TOTPSetupDialog(QDialog):
                 scaled = pixmap.scaled(170, 170, Qt.KeepAspectRatio, Qt.SmoothTransformation)
                 self.lbl_qr.setPixmap(scaled)
             else:
-                self.lbl_qr.setText("QR oluşturulamadı")
+                self.lbl_qr.setText(L("QR oluşturulamadı"))
         else:
-            self.lbl_qr.setText("qrcode yüklü değil\npip install qrcode[pil]")
+            self.lbl_qr.setText(L("qrcode yüklü değil\npip install qrcode[pil]"))
     
     def _on_code_changed(self, text: str):
         filtered = ''.join(c for c in text if c.isdigit())
@@ -523,16 +524,16 @@ class TOTPSetupDialog(QDialog):
                 _mark_code_used(code)
                 QMessageBox.information(
                     self,
-                    "Başarılı",
-                    "✅ İki faktörlü doğrulama aktifleştirildi!\n\n"
-                    "Artık hassas verilere erişmek için\nGoogle Authenticator kodunuz gerekecek."
+                    L("Başarılı"),
+                    L("✅ İki faktörlü doğrulama aktifleştirildi!\n\n"
+                    "Artık hassas verilere erişmek için\nGoogle Authenticator kodunuz gerekecek.")
                 )
                 self.setup_complete.emit()
                 self.accept()
             else:
-                self.lbl_error.setText("❌ Kaydetme hatası")
+                self.lbl_error.setText(L("❌ Kaydetme hatası"))
         else:
-            self.lbl_error.setText("❌ Geçersiz kod, tekrar deneyin")
+            self.lbl_error.setText(L("❌ Geçersiz kod, tekrar deneyin"))
             self.txt_code.selectAll()
             self.txt_code.setFocus()
     

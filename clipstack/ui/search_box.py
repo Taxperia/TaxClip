@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QLineEdit, QLabel, QFrame,
 )
 from ..utils import svg_icon
+from ..i18n import L
 
 
 class SearchBox(QFrame):
@@ -32,7 +33,7 @@ class SearchBox(QFrame):
 
         self.edit = QLineEdit()
         self.edit.setObjectName("SearchBoxEdit")
-        self.edit.setPlaceholderText("Ara... (Fuzzy search destekli)")
+        self.edit.setPlaceholderText(L("Ara... (Fuzzy search destekli)"))
         self.edit.setFrame(False)
         self.edit.setStyleSheet(
             "QLineEdit#SearchBoxEdit {"

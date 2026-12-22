@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QObject, Signal, QUrl, QCoreApplication, qInstallMessageHandler
+from .i18n import L
 
 _HAS_MULTIMEDIA = True
 try:  # pragma: no cover - import guard
@@ -103,7 +104,7 @@ class SoundPlayer(QObject):
 
     def play(self, file_path: str | Path, volume: float = 1.0) -> None:
         if str(file_path).startswith(("\\\\", "//")):
-            raise ValueError("Ağ yolu üzerindeki bildirim sesleri güvenlik nedeniyle desteklenmiyor.")
+            raise ValueError(L("Ağ yolu üzerindeki bildirim sesleri güvenlik nedeniyle desteklenmiyor."))
         path = Path(file_path)
         if not path.exists():
             raise FileNotFoundError(f"Sound file not found: {path}")

@@ -8,6 +8,7 @@ from .card_common import (
     CARD_W, CARD_H, LIST_H, format_card_date, make_type_badge, make_tool_button, highlight_code,
     apply_card_view_mode,
 )
+from ..i18n import L
 
 
 class SnippetCardWidget(QWidget):
@@ -41,20 +42,20 @@ class SnippetCardWidget(QWidget):
         top.setSpacing(6)
         top.addWidget(make_type_badge("assets/icons/type_code.svg", "</>"))
 
-        title = snippet.get("title") or "Snippet"
+        title = snippet.get("title") or L("Snippet")
         self.lbl_title = QLabel(title[:36] + ("…" if len(title) > 36 else ""))
         self.lbl_title.setObjectName("ItemTitle")
         self.lbl_title.setStyleSheet("font-weight: 600; font-size: 11px; background: transparent; border: none;")
         top.addWidget(self.lbl_title, 1)
 
-        self.btn_fav = make_tool_button("FavButton", tip="Favori")
+        self.btn_fav = make_tool_button("FavButton", tip=L("Favori"))
         self.btn_fav.setCheckable(True)
         self.btn_fav.setChecked(bool(snippet.get("favorite")))
         self._apply_fav()
         self.btn_fav.toggled.connect(self._fav)
         top.addWidget(self.btn_fav)
 
-        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", "Diğer", "⋮")
+        self.btn_more = make_tool_button("MoreButton", "assets/icons/more_vert.svg", L("Diğer"), "⋮")
         # Açılır menü (önceden kart tıklamasıyla aynı şekilde düzenleyiciyi açıyordu)
         self.btn_more.clicked.connect(
             lambda: self._show_context_menu(self.btn_more.mapToGlobal(self.btn_more.rect().bottomLeft()))
@@ -70,7 +71,7 @@ class SnippetCardWidget(QWidget):
         self.preview.setStyleSheet("background: transparent; border: none;")
         if self.is_multi_file:
             self.preview.setTextFormat(Qt.PlainText)
-            self.preview.setText("Çok dosyalı snippet")
+            self.preview.setText(L("Çok dosyalı snippet"))
         else:
             code = snippet.get("code", "") or ""
             self.preview.setText(highlight_code(code, 320))
@@ -83,13 +84,13 @@ class SnippetCardWidget(QWidget):
             meta = f"{meta} · {lang}" if meta else lang
         code_len = len(snippet.get("code") or "")
         if code_len:
-            meta = f"{meta} · {code_len} kr" if meta else f"{code_len} kr"
+            meta = L('{0} · {1} kr').format(meta, code_len) if meta else L('{0} kr').format(code_len)
         self.lbl_meta = QLabel(meta)
         self.lbl_meta.setObjectName("MetaLabel")
         self.lbl_meta.setStyleSheet("font-size: 10px; color: #94a3b8; background: transparent; border: none;")
         bottom.addWidget(self.lbl_meta, 1)
 
-        self.btn_copy = make_tool_button("CopyButton", "assets/icons/copy.svg", "Kopyala")
+        self.btn_copy = make_tool_button("CopyButton", "assets/icons/copy.svg", L("Kopyala"))
         self.btn_copy.clicked.connect(self._copy)
         bottom.addWidget(self.btn_copy)
         layout.addLayout(bottom)
@@ -123,12 +124,12 @@ class SnippetCardWidget(QWidget):
 
     def _show_context_menu(self, global_pos):
         menu = QMenu(self)
-        menu.addAction("Kopyala", self._copy)
-        menu.addAction("Düzenle…", lambda: self.on_edit_requested.emit(self.snippet_id))
+        menu.addAction(L("Kopyala"), self._copy)
+        menu.addAction(L("Düzenle…"), lambda: self.on_edit_requested.emit(self.snippet_id))
         fav = self.btn_fav.isChecked()
-        menu.addAction("Favorilerden çıkar" if fav else "Favorilere ekle", lambda: self.btn_fav.click())
+        menu.addAction(L("Favorilerden çıkar") if fav else L("Favorilere ekle"), lambda: self.btn_fav.click())
         menu.addSeparator()
-        menu.addAction("Sil", lambda: self.on_delete_requested.emit(self.snippet_id))
+        menu.addAction(L("Sil"), lambda: self.on_delete_requested.emit(self.snippet_id))
         menu.exec(global_pos)
 
     def contextMenuEvent(self, event):

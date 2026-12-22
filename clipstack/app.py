@@ -15,9 +15,10 @@ from .ui.settings_dialog import SettingsDialog
 from .storage import Storage
 from .settings import Settings
 from .startup import set_launch_at_startup, is_launch_at_startup
+from .windows_package import is_packaged
 from .utils import resource_path, notify_tray, svg_icon, copy_to_clipboard_safely
 from .hotkey import HotkeyManager
-from .i18n import i18n
+from .i18n import i18n, L
 from .sensitive_detector import ensure_sensitive_access
 from .theme_manager import theme_manager
 
@@ -168,10 +169,30 @@ class _SettingsConstructionGuard(QObject):
         return True
 
 
+def _system_idle_seconds() -> float:
+    """Son klavye/fare girişinden bu yana geçen süre."""
+    if not sys.platform.startswith("win"):
+        return 0.0
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+        info = LASTINPUTINFO(ctypes.sizeof(LASTINPUTINFO), 0)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0.0
+        return ((ctypes.windll.kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF) / 1000.0
+    except Exception:
+        return 0.0
+
+
 class TrayApp:
     def __init__(self):
 
-        _set_windows_app_user_model_id("TaxClip.Taxperia")
+        if not is_packaged():
+            _set_windows_app_user_model_id("TaxClip.Taxperia")
 
         self.app = QApplication(sys.argv)
         self.app.setApplicationName("TaxClip")
@@ -198,6 +219,8 @@ class TrayApp:
             self.settings.save()
 
         self.storage = Storage(data_dir / "taxclip.db", self.settings)
+        if self.settings.load_failed:
+            self._restore_protection_after_settings_loss()
 
         try:
             i18n.load_language(self.settings.get("language", "tr"))
@@ -226,29 +249,33 @@ class TrayApp:
             from .totp_manager import TOTPManager
             totp = TOTPManager(self.settings)
             if not totp.is_enabled():
-                QMessageBox.warning(None, "Erişim Reddedildi", "2FA ayarı açık ancak güvenli anahtar bulunamadı.")
+                QMessageBox.warning(None, L("Erişim Reddedildi"), L("2FA ayarı açık ancak güvenli anahtar bulunamadı."))
                 sys.exit(1)
             from .ui.totp_dialog import TOTPVerifyDialog
-            totp_dlg = TOTPVerifyDialog(self.settings, None, "Uygulama Girişi")
+            totp_dlg = TOTPVerifyDialog(self.settings, None, L("Uygulama Girişi"))
             if not (totp_dlg.exec() and totp_dlg.is_verified()):
-                QMessageBox.warning(None, "Erişim Reddedildi", "2FA doğrulaması başarısız.")
+                QMessageBox.warning(None, L("Erişim Reddedildi"), L("2FA doğrulaması başarısız."))
                 sys.exit(1)
 
         if self.settings.get("encrypt_data", False):
-            password, ok = QInputDialog.getText(None, "Şifre", "Veri şifrenizi girin:", QLineEdit.Password)
+            password, ok = QInputDialog.getText(None, L("Şifre"), L("Veri şifrenizi girin:"), QLineEdit.Password)
             if ok and password:
                 from .utils_crypto import hash_password, verify_password
                 stored_hash = str(self.settings.get("encryption_password_hash", "") or "")
                 password_ok = verify_password(password, stored_hash) if stored_hash else self.storage.verify_encryption_password(password)
                 if not password_ok:
-                    QMessageBox.warning(None, "Erişim Reddedildi", "Veri şifresi yanlış.")
+                    QMessageBox.warning(None, L("Erişim Reddedildi"), L("Veri şifresi yanlış."))
                     sys.exit(1)
                 self.settings.set("encryption_key", password)
                 if not stored_hash:
                     self.settings.set("encryption_password_hash", hash_password(password))
                     self.settings.save()
+                try:
+                    self.storage.encrypt_plain_metadata()
+                except Exception as exc:
+                    print(f"[STORAGE] Kart bilgileri şifrelenemedi: {exc}")
             else:
-                QMessageBox.warning(None, "Hata", "Şifre girilmedi, uygulama kapatılıyor.")
+                QMessageBox.warning(None, L("Hata"), L("Şifre girilmedi, uygulama kapatılıyor."))
                 sys.exit(1)
 
         self.tray = QSystemTrayIcon(tray_icon, self.app)
@@ -268,19 +295,19 @@ class TrayApp:
         self.menu.addAction(self.action_pause)
 
         # Gizli pano / geçici duraklatma
-        self.menu_secret = self.menu.addMenu("Gizli Pano")
-        for label, minutes in (("5 dakika", 5), ("15 dakika", 15), ("30 dakika", 30)):
-            act = QAction(f"Kaydı {label} duraklat", self.menu_secret)
+        self.menu_secret = self.menu.addMenu(L("Gizli Pano"))
+        for label, minutes in ((L("5 dakika"), 5), (L("15 dakika"), 15), (L("30 dakika"), 30)):
+            act = QAction(L('Kaydı {0} duraklat').format(label), self.menu_secret)
             act.triggered.connect(lambda checked=False, m=minutes: self.pause_for_minutes(m))
             self.menu_secret.addAction(act)
-        act_reboot = QAction("Yeniden başlatılana kadar duraklat", self.menu_secret)
+        act_reboot = QAction(L("Yeniden başlatılana kadar duraklat"), self.menu_secret)
         act_reboot.triggered.connect(self.pause_until_reboot)
         self.menu_secret.addAction(act_reboot)
-        act_resume = QAction("Kayda devam et", self.menu_secret)
+        act_resume = QAction(L("Kayda devam et"), self.menu_secret)
         act_resume.triggered.connect(lambda: self.toggle_pause(False))
         self.menu_secret.addAction(act_resume)
 
-        self.action_compact = QAction("Kompakt panel", self.menu)
+        self.action_compact = QAction(L("Kompakt panel"), self.menu)
         self.action_compact.triggered.connect(self.show_compact_panel)
         self.menu.addAction(self.action_compact)
 
@@ -349,7 +376,7 @@ class TrayApp:
             fetch_items=self._quick_paste_items,
             paste_item=lambda item: self._paste_clip_item(item, notify=False),
             is_masked=self._quick_paste_is_masked,
-            can_open=lambda: self._ensure_unlocked("Hızlı Yapıştır"),
+            can_open=lambda: self._ensure_unlocked(L("Hızlı Yapıştır")),
             parent=self.app,
         )
 
@@ -389,8 +416,8 @@ class TrayApp:
         self._totp_last_verified = QDateTime.currentDateTime()
         self._totp_lock_timer = QTimer()
         self._totp_lock_timer.timeout.connect(self._check_totp_hourly_lock)
-        if self.settings.get("totp_hourly_lock", False):
-            self._totp_lock_timer.start(60000)  # Her dakika kontrol et
+        self._totp_prompt_open = False
+        self._totp_lock_timer.start(60_000)  # Ayar açık mı, her turda bakılır
 
         # Geçici duraklatma / biyometrik kilit zamanlayıcıları
         self._pause_resume_timer = QTimer()
@@ -398,16 +425,14 @@ class TrayApp:
         self._pause_resume_timer.timeout.connect(lambda: self.toggle_pause(False))
         self._idle_lock_timer = QTimer()
         self._idle_lock_timer.timeout.connect(self._check_idle_lock)
-        timeout_min = int(self.settings.get("biometric_lock_timeout", 0) or 0)
-        if self.settings.get("windows_hello_enabled", False) and timeout_min > 0:
-            self._idle_lock_timer.start(60_000)
+        self._idle_lock_timer.start(30_000)
         self._last_activity = QDateTime.currentDateTime()
         self._compact_panel = None
 
         # Windows Hello başlangıç kilidi
         if self.settings.get("windows_hello_enabled", False) and self.settings.get("biometric_lock_on_startup", False):
-            if not self._request_unlock("Uygulama Başlangıcı"):
-                QMessageBox.warning(None, "Erişim Reddedildi", "Biyometrik doğrulama başarısız.")
+            if not self._request_unlock(L("Uygulama Başlangıcı")):
+                QMessageBox.warning(None, L("Erişim Reddedildi"), L("Biyometrik doğrulama başarısız."))
                 sys.exit(1)
 
         # Kompakt panel paste bağlantısı
@@ -451,7 +476,7 @@ class TrayApp:
             s = i18n.t(key)
         except Exception:
             s = ""
-        s = s if s and s != key else fallback
+        s = s if s and s != key else L(fallback)
         try:
             return s.format(**fmt) if fmt else s
         except Exception:
@@ -509,7 +534,8 @@ class TrayApp:
 
     def _sync_launch_at_startup(self, desired_state: bool | None = None, save: bool = True) -> bool:
         desired = bool(self.settings.get("launch_at_startup", True)) if desired_state is None else bool(desired_state)
-        set_launch_at_startup(desired)
+        if desired_state is not None or not is_packaged():
+            set_launch_at_startup(desired)
         actual_state = is_launch_at_startup()
         if actual_state != bool(self.settings.get("launch_at_startup", True)):
             self.settings.set("launch_at_startup", actual_state)
@@ -537,6 +563,8 @@ class TrayApp:
         self.action_startup.setText(self._tr("tray.launch_at_startup", "Launch at Startup"))
         self.action_screenshot.setText(self._tr("tray.screenshot", "Ekran Alıntısı"))
         self.action_exit.setText(self._tr("tray.exit", "Exit"))
+        i18n.retranslate(self.menu_secret)
+        self.menu_secret.setTitle(L("Gizli Pano"))
 
     def _rebind_all_hotkeys(self, initial: bool = False):
         self._rebind_hotkey(initial)
@@ -591,13 +619,13 @@ class TrayApp:
         if not getattr(widget.video_recorder, "instant_replay_active", False):
             notify_tray(
                 self.tray,
-                "Instant Replay kapalı",
-                "Video Kayıt sekmesinden Instant Replay'i açın; sonra kısayolla son kısmı kaydedebilirsiniz.",
+                L("Instant Replay kapalı"),
+                L("Video Kayıt sekmesinden Instant Replay'i açın; sonra kısayolla son kısmı kaydedebilirsiniz."),
             )
             return
         path = widget.save_instant_replay()
         if path:
-            notify_tray(self.tray, "Instant Replay kaydedildi", f"📁 {path}")
+            notify_tray(self.tray, L("Instant Replay kaydedildi"), f"📁 {path}")
 
     def _rebind_hotkey(self, initial: bool = False):
         try:
@@ -787,7 +815,11 @@ class TrayApp:
         except Exception:
             pass
         try:
-            self._sync_launch_at_startup()
+            desired = bool(self.settings.get("launch_at_startup", True))
+            if is_packaged() and desired != self.action_startup.isChecked():
+                self._sync_launch_at_startup(desired)
+            else:
+                self._sync_launch_at_startup()
         except Exception:
             pass
         self._rebind_all_hotkeys()
@@ -921,8 +953,8 @@ class TrayApp:
             if not self.settings.get("ocr_enabled", False):
                 notify_tray(
                     self.tray,
-                    "OCR Kapalı",
-                    "Ayarlar > Güvenlik bölümünden OCR'yi aktifleştirin."
+                    L("OCR Kapalı"),
+                    L("Ayarlar > Güvenlik bölümünden OCR'yi aktifleştirin.")
                 )
                 return
             
@@ -932,7 +964,7 @@ class TrayApp:
             if not ocr.is_available():
                 notify_tray(
                     self.tray,
-                    "OCR Kullanılamıyor",
+                    L("OCR Kullanılamıyor"),
                     ocr.get_install_message()
                 )
                 return
@@ -956,8 +988,8 @@ class TrayApp:
             traceback.print_exc()
             notify_tray(
                 self.tray,
-                "OCR Hatası",
-                f"OCR işlemi başarısız: {str(e)}"
+                L("OCR Hatası"),
+                L('OCR işlemi başarısız: {0}').format(str(e))
             )
     
     def _on_ocr_screenshot(self, png_bytes: bytes):
@@ -991,21 +1023,21 @@ class TrayApp:
                     preview = text[:100] + "..." if len(text) > 100 else text
                     notify_tray(
                         self.tray,
-                        f"OCR Başarılı ({ocr.get_engine_name()})",
-                        f"Metin panoya kopyalandı:\n{preview}"
+                        L('OCR Başarılı ({0})').format(ocr.get_engine_name()),
+                        L('Metin panoya kopyalandı:\n{0}').format(preview)
                     )
             else:
                 notify_tray(
                     self.tray,
-                    "OCR Başarısız",
-                    "Seçilen alanda metin bulunamadı."
+                    L("OCR Başarısız"),
+                    L("Seçilen alanda metin bulunamadı.")
                 )
         except Exception as e:
             print(f"OCR processing error: {e}")
             notify_tray(
                 self.tray,
-                "OCR Hatası",
-                f"OCR işlemi başarısız: {str(e)}"
+                L("OCR Hatası"),
+                L('OCR işlemi başarısız: {0}').format(str(e))
             )
 
     def toggle_window(self):
@@ -1019,13 +1051,9 @@ class TrayApp:
             if self.window.isVisible():
                 self.window.hide()
             else:
-                if self.is_locked or (
-                    self.settings.get("windows_hello_enabled", False)
-                    and int(self.settings.get("biometric_lock_timeout", 0) or 0) > 0
-                    and self._last_activity.secsTo(QDateTime.currentDateTime())
-                    >= int(self.settings.get("biometric_lock_timeout", 15) or 15) * 60
-                ):
-                    if not self._request_unlock("Pano Geçmişi"):
+                if self.is_locked or self._idle_expired():
+                    self.is_locked = True
+                    if not self._request_unlock(L("Pano Geçmişi")):
                         return
                 self._last_activity = QDateTime.currentDateTime()
                 try:
@@ -1042,7 +1070,7 @@ class TrayApp:
             QTimer.singleShot(200, lambda: setattr(self, "_toggle_lock", False))
 
     def paste_last_item(self):
-        if not self._ensure_unlocked("Son İçeriği Yapıştır"):
+        if not self._ensure_unlocked(L("Son İçeriği Yapıştır")):
             return
         try:
             last = self.storage.get_last_item()
@@ -1113,8 +1141,8 @@ class TrayApp:
                 if self.settings.get("show_toast", True):
                     notify_tray(
                         self.tray,
-                        "Erişim Engellendi",
-                        "Bu öğe hassas veri içeriyor. Yapıştırma için doğrulama gerekli."
+                        L("Erişim Engellendi"),
+                        L("Bu öğe hassas veri içeriyor. Yapıştırma için doğrulama gerekli.")
                     )
                 return False
 
@@ -1173,7 +1201,7 @@ class TrayApp:
             pass
 
     def open_settings(self):
-        if not self._ensure_unlocked("Ayarlar"):
+        if not self._ensure_unlocked(L("Ayarlar")):
             return
         if self._settings_opening:
             return
@@ -1294,16 +1322,16 @@ class TrayApp:
             self._pause_resume_timer.start(duration_minutes * 60_000)
         except Exception:
             pass
-        notify_tray(self.tray, "Gizli Pano", f"Pano kaydı {minutes} dakika duraklatıldı.")
+        notify_tray(self.tray, L("Gizli Pano"), L('Pano kaydı {0} dakika duraklatıldı.').format(minutes))
 
     def pause_until_reboot(self):
         self.toggle_pause(True)
         self.settings.set("pause_until", "reboot")
         self.settings.save()
-        notify_tray(self.tray, "Gizli Pano", "Pano kaydı yeniden başlatılana kadar duraklatıldı.")
+        notify_tray(self.tray, L("Gizli Pano"), L("Pano kaydı yeniden başlatılana kadar duraklatıldı."))
 
     def show_compact_panel(self):
-        if not self._ensure_unlocked("Kompakt Panel"):
+        if not self._ensure_unlocked(L("Kompakt Panel")):
             return
         from .ui.compact_panel import CompactPanel
         if self._compact_panel is None:
@@ -1319,7 +1347,7 @@ class TrayApp:
         self._compact_panel.activateWindow()
 
     def _open_full_from_compact(self):
-        if not self._ensure_unlocked("Pano Geçmişi"):
+        if not self._ensure_unlocked(L("Pano Geçmişi")):
             return
         if self._compact_panel:
             self._compact_panel.hide()
@@ -1338,7 +1366,7 @@ class TrayApp:
         try:
             from .totp_manager import TOTPManager
             totp = TOTPManager(self.settings)
-            totp_required = bool(
+            totp_required = totp.is_enabled() or bool(
                 self.settings.get("totp_on_startup", False)
                 or self.settings.get("totp_hourly_lock", False)
             )
@@ -1350,6 +1378,7 @@ class TrayApp:
                 if dlg.exec() and dlg.is_verified():
                     self.is_locked = False
                     self._last_activity = QDateTime.currentDateTime()
+                    self._totp_last_verified = QDateTime.currentDateTime()
                     return True
                 return False
         except Exception:
@@ -1375,7 +1404,7 @@ class TrayApp:
         current_key = self.settings.get("encryption_key")
         if not current_key:
             return False
-        password, ok = QInputDialog.getText(None, "Kilit", "Parola:", QLineEdit.Password)
+        password, ok = QInputDialog.getText(None, L("Kilit"), L("Parola:"), QLineEdit.Password)
         if ok and password:
             if hmac.compare_digest(password, str(current_key)):
                 self.is_locked = False
@@ -1389,15 +1418,62 @@ class TrayApp:
             return True
         return self._request_unlock(reason)
 
-    def _check_idle_lock(self):
+    def _restore_protection_after_settings_loss(self):
+        """Ayar dosyası okunamadıysa korumaları kapalı varsayılana bırakma."""
+        try:
+            encrypted = self.storage.has_encrypted_data()
+        except Exception:
+            encrypted = True
+        if encrypted:
+            self.settings.set("encrypt_data", True)
+        from .totp_manager import TOTPManager
+        if TOTPManager(self.settings).secret_path.exists():
+            self.settings.set("totp_enabled", True)
+            self.settings.set("totp_on_startup", True)
+            self.settings.set("totp_for_sensitive", True)
+        self.settings.save()
+        QMessageBox.warning(
+            None, "TaxClip",
+            L("Ayar dosyası okunamadı ve varsayılan ayarlar yüklendi. Şifreleme ve 2FA korumaları açık tutuldu; diğer ayarlarınızı kontrol edin."),
+        )
+
+    def _can_unlock(self) -> bool:
+        """Kilidi açacak bir yöntem (2FA ya da veri şifresi) var mı?"""
+        from .totp_manager import TOTPManager
+        return bool(
+            TOTPManager(self.settings).is_enabled()
+            or (self.settings.get("encrypt_data", False) and self.settings.get("encryption_key"))
+        )
+
+    def _idle_expired(self) -> bool:
         timeout_min = int(self.settings.get("biometric_lock_timeout", 0) or 0)
-        if timeout_min <= 0 or not self.settings.get("windows_hello_enabled", False):
+        return (
+            timeout_min > 0
+            and self._last_activity.secsTo(QDateTime.currentDateTime()) >= timeout_min * 60
+            and self._can_unlock()
+        )
+
+    def _hide_locked_windows(self):
+        # Açık bir düzenleme penceresi varsa kaydedilmemiş işi silmemek için
+        # kapanmasını bekle; sonraki turda ana pencere gizlenir.
+        if self.app.activeModalWidget() is not None:
             return
-        elapsed = self._last_activity.secsTo(QDateTime.currentDateTime())
-        if elapsed >= timeout_min * 60 and not self.is_locked:
+        for w in (self.window, self._compact_panel, self._settings_dialog):
+            if w is not None and w.isVisible():
+                w.hide()
+
+    def _check_idle_lock(self):
+        if self.is_locked:
+            if not self._totp_prompt_open:
+                self._hide_locked_windows()
+            return
+        # Uygulama öndeyken klavye/fare kullanılıyorsa etkin say
+        if self.app.activeWindow() is not None and _system_idle_seconds() < 45:
+            self._last_activity = QDateTime.currentDateTime()
+        if self._idle_expired():
             self.is_locked = True
-            self.window.hide()
-            notify_tray(self.tray, "🔒 Kilitlendi", "Hareketsizlik nedeniyle uygulama kilitlendi.")
+            self._hide_locked_windows()
+            notify_tray(self.tray, L("🔒 Kilitlendi"), L("Hareketsizlik nedeniyle uygulama kilitlendi."))
 
     def _simulate_paste(self):
         """Ctrl+V simülasyonu (kısa gecikme ile)."""
@@ -1482,7 +1558,7 @@ class TrayApp:
 
     def _check_totp_hourly_lock(self):
         """Saatlik TOTP kilitleme kontrolü"""
-        if not self.settings.get("totp_hourly_lock", False):
+        if not self.settings.get("totp_hourly_lock", False) or self._totp_prompt_open:
             return
         
         from .totp_manager import TOTPManager
@@ -1491,35 +1567,46 @@ class TrayApp:
         if not totp.is_enabled():
             self.is_locked = True
             self.window.hide()
-            notify_tray(self.tray, "🔒 Uygulama Kilitlendi", "2FA anahtarı bulunamadığı için erişim durduruldu.")
+            notify_tray(self.tray, L("🔒 Uygulama Kilitlendi"), L("2FA anahtarı bulunamadığı için erişim durduruldu."))
             return
         
         # Son doğrulamadan bu yana 1 saat geçti mi?
         now = QDateTime.currentDateTime()
         elapsed_secs = self._totp_last_verified.secsTo(now)
         
-        if elapsed_secs >= 3600:  # 1 saat = 3600 saniye
-            # TOTP doğrulaması iste
+        if elapsed_secs >= 3600 and not self.is_locked:  # 1 saat = 3600 saniye
+            # Doğrulama penceresi açıkken de uygulama kilitli sayılır
+            self.is_locked = True
+            was_visible = self.window.isVisible()
+            self._hide_locked_windows()
             from .ui.totp_dialog import TOTPVerifyDialog
-            dlg = TOTPVerifyDialog(self.settings, None, "Saatlik Güvenlik Doğrulaması")
+            dlg = TOTPVerifyDialog(self.settings, None, L("Saatlik Güvenlik Doğrulaması"))
+            self._totp_prompt_open = True
+            try:
+                verified = bool(dlg.exec() and dlg.is_verified())
+            finally:
+                self._totp_prompt_open = False
             
-            if dlg.exec() and dlg.is_verified():
+            if verified:
+                self.is_locked = False
                 self._totp_last_verified = QDateTime.currentDateTime()
-                print("[TOTP] Saatlik doğrulama başarılı")
+                self._last_activity = QDateTime.currentDateTime()
+                if was_visible:
+                    self.window.show()
             else:
-                # Doğrulama başarısız - pencereyi kapat
-                self.is_locked = True
-                self.window.hide()
+                self._hide_locked_windows()
                 notify_tray(
                     self.tray,
-                    "🔒 Uygulama Kilitlendi",
-                    "Saatlik güvenlik doğrulaması gerekiyor."
+                    L("🔒 Uygulama Kilitlendi"),
+                    L("Saatlik güvenlik doğrulaması gerekiyor.")
                 )
     
     def _check_updates_on_startup(self):
         """Başlangıçta sessiz güncelleme kontrolü"""
+        if is_packaged():
+            return
         try:
-            from .updater import Updater, show_update_dialog
+            from .updater import Updater
             
             self._startup_updater = Updater(self.settings, None)
             
@@ -1527,8 +1614,8 @@ class TrayApp:
                 # Kullanıcıya bildir
                 notify_tray(
                     self.tray,
-                    f"🔄 Güncelleme Mevcut: v{update_info['version']}",
-                    "Ayarlar > Hakkında bölümünden güncelleyebilirsiniz."
+                    L('🔄 Güncelleme Mevcut: v{0}').format(update_info['version']),
+                    L("Ayarlar > Hakkında bölümünden güncelleyebilirsiniz.")
                 )
             
             self._startup_updater.update_available.connect(on_update_available)

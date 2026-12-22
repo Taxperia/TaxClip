@@ -223,11 +223,8 @@ QToolTip {
 #SidebarNavText { color: #e6edf3; background: transparent; border: none; }
 QWidget#AppSidebar QLabel#SidebarCountBadge {
     background: rgba(21, 35, 59, 0.9);
-    color: #93c5fd;
+    color: #dbeafe;
     border: none;
-    border-radius: 8px;
-    padding: 2px 7px;
-    font-size: 10px;
 }
 #SidebarNavButton:checked #SidebarCountBadge {
     background: rgba(255,255,255,0.16);

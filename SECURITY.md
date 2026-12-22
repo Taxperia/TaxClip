@@ -43,7 +43,7 @@ We will keep you updated, credit you in the release notes if you wish, and coord
 - The TaxClip application, installer and portable package published in [Releases](https://github.com/Taxperia/TaxClip/releases)
 - Source code in this repository
 - Handling of clipboard data, the local database, settings and secrets
-- Encryption, lock (Windows Hello / TOTP), sensitive-data detection and secret mode
+- Encryption, lock (TOTP), sensitive-data detection and secret mode
 - The update check, Google Drive sync and item sharing
 
 **Out of scope**
@@ -60,7 +60,7 @@ We will keep you updated, credit you in the release notes if you wish, and coord
 - **Protected secrets.** API keys and OAuth secrets are kept out of `settings.json` and stored with Windows DPAPI, tied to your Windows account.
 - **Sensitive data.** Passwords, credit card numbers, IBANs, API tokens and similar content are detected and masked. Password managers (KeePass, KeePassXC, 1Password, Bitwarden, LastPass) are ignored by default, and the clipboard can be cleared automatically.
 - **Secret mode.** Capture can be paused for 5, 15 or 30 minutes or until restart.
-- **App lock.** The window and sensitive items can be locked behind Windows Hello or a TOTP authenticator.
+- **App lock.** The window and sensitive items can be locked behind a TOTP authenticator.
 - **Safe updates.** Downloaded updates are verified against a published SHA-256 checksum before they are used.
 - **Safe code paths.** No `shell=True`, `eval`, `exec` or `pickle`; all SQL queries are parameterised.
 
@@ -71,7 +71,7 @@ We will keep you updated, credit you in the release notes if you wish, and coord
 - Every release download is published with a `.sha256` file. Verify a download in PowerShell with:
 
   ```powershell
-  Get-FileHash .\TaxClip-v1.2.5-setup-x64.exe -Algorithm SHA256
+  Get-FileHash .\TaxClip-v1.2.6-setup-x64.exe -Algorithm SHA256
   ```
 
   The hash must match the matching `.sha256` file on the release page.

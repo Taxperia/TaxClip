@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QPushButton, QSizeGrip,
     QToolButton, QVBoxLayout, QWidget,
 )
+from ..i18n import L
 
 
 def _rgba(c: QColor, a: float) -> str:
@@ -204,6 +205,7 @@ class CardDialog(QDialog):
     def add_footer_buttons(self, cancel_text: str = "İptal", ok_text: str = "Kaydet",
                            ok_slot=None, cancel_slot=None, extra_left: Optional[list] = None):
         """Sağda İptal + vurgu (accent) butonu; solda isteğe bağlı ek butonlar."""
+        cancel_text, ok_text = L(cancel_text) if cancel_text else cancel_text, L(ok_text)
         lay = self.footer_layout()
         for w in extra_left or []:
             lay.addWidget(w)

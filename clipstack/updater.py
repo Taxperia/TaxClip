@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, Signal, QThread
 from PySide6.QtWidgets import QMessageBox, QProgressDialog
 from PySide6.QtCore import Qt
 from . import __version__
+from .i18n import L
 
 MAX_UPDATE_BYTES = 512 * 1024 * 1024
 MAX_CHECKSUM_BYTES = 1024 * 1024
@@ -156,32 +157,24 @@ def check_for_updates(repo_owner: str, repo_name: str, current_version: str) -> 
         download_url = None
         sha256_url = None
         sha256_expected = None
-        assets = data.get('assets', [])
-
-        for asset in assets:
-            name = asset.get('name', '').lower()
-            url = asset.get('browser_download_url')
-            if name.endswith('.sha256') or name.endswith('.sha256.txt'):
-                sha256_url = url
-            elif name.endswith('.exe'):
-                if download_url is None:
-                    download_url = url
+        assets = {
+            str(asset.get('name', '')).lower(): asset.get('browser_download_url')
+            for asset in data.get('assets', [])
+        }
+        exe_name = next((name for name in assets if name.endswith('.exe')), "")
+        if exe_name:
+            download_url = assets[exe_name]
+            # Sürümde ZIP/MSIX için de .sha256 bulunur; yalnızca EXE'ye ait olanı kullan.
+            sha256_url = assets.get(f"{exe_name}.sha256") or assets.get(f"{exe_name}.sha256.txt")
 
         if not download_url:
             return None
 
         # Release body içinde SHA256 satırı varsa yakala
         body = data.get('body', '') or ''
-        for line in body.splitlines():
-            line = line.strip()
-            # örn: SHA256: abc... veya abc...  TaxClip.exe
-            if line.lower().startswith('sha256:'):
-                sha256_expected = line.split(':', 1)[1].strip().split()[0]
-                break
-            parts = line.split()
-            if len(parts) >= 1 and len(parts[0]) == 64 and all(c in '0123456789abcdef' for c in parts[0].lower()):
-                sha256_expected = parts[0].lower()
-                break
+        # Birden çok paket listelenebilir; hash yalnızca EXE'nin adıyla eşleşiyorsa alınır.
+        if not sha256_url:
+            sha256_expected = _parse_sha256_file(body, exe_name)
         
         return {
             'version': remote_version,
@@ -206,21 +199,21 @@ def _fetch_text(url: str) -> str:
         _validate_download_url(response.url)
         declared_size = int(response.headers.get('content-length', 0) or 0)
         if declared_size < 0 or declared_size > MAX_CHECKSUM_BYTES:
-            raise ValueError("SHA256 dosyası izin verilen boyutu aşıyor.")
+            raise ValueError(L("SHA256 dosyası izin verilen boyutu aşıyor."))
         content = bytearray()
         for chunk in response.iter_content(chunk_size=8192):
             if not chunk:
                 continue
             content.extend(chunk)
             if len(content) > MAX_CHECKSUM_BYTES:
-                raise ValueError("SHA256 dosyası izin verilen boyutu aşıyor.")
+                raise ValueError(L("SHA256 dosyası izin verilen boyutu aşıyor."))
         return bytes(content).decode('utf-8', errors='replace')
     req = urllib.request.Request(url, headers={'User-Agent': 'TaxClip-Updater'})
     with urllib.request.urlopen(req, timeout=30) as response:
         _validate_download_url(response.geturl())
         content = response.read(MAX_CHECKSUM_BYTES + 1)
         if len(content) > MAX_CHECKSUM_BYTES:
-            raise ValueError("SHA256 dosyası izin verilen boyutu aşıyor.")
+            raise ValueError(L("SHA256 dosyası izin verilen boyutu aşıyor."))
         return content.decode('utf-8', errors='replace')
 
 
@@ -248,11 +241,16 @@ def _parse_sha256_file(content: str, expected_filename: str = "") -> Optional[st
 
 def _validate_download_url(url: str) -> None:
     parsed = urlparse(url or "")
-    allowed_hosts = {"github.com", "api.github.com", "objects.githubusercontent.com"}
+    allowed_hosts = {
+        "github.com",
+        "api.github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    }
     try:
         port = parsed.port
     except ValueError as exc:
-        raise ValueError("Güncelleme adresindeki port geçersiz.") from exc
+        raise ValueError(L("Güncelleme adresindeki port geçersiz.")) from exc
     if (
         parsed.scheme.lower() != "https"
         or (parsed.hostname or "").lower() not in allowed_hosts
@@ -260,13 +258,13 @@ def _validate_download_url(url: str) -> None:
         or parsed.password is not None
         or port not in (None, 443)
     ):
-        raise ValueError("Güncelleme yalnızca güvenilir GitHub HTTPS adreslerinden indirilebilir.")
+        raise ValueError(L("Güncelleme yalnızca güvenilir GitHub HTTPS adreslerinden indirilebilir."))
 
 
 def _safe_download_filename(download_url: str) -> str:
     name = Path(unquote(urlparse(download_url).path)).name
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\.exe", name, re.IGNORECASE):
-        raise ValueError("Güncelleme dosya adı veya uzantısı güvenli değil.")
+        raise ValueError(L("Güncelleme dosya adı veya uzantısı güvenli değil."))
     return name
 
 
@@ -352,7 +350,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
     if sha256_url:
         _validate_download_url(sha256_url)
     if not sha256_expected and not sha256_url:
-        raise ValueError("Güncelleme için zorunlu SHA256 doğrulama bilgisi bulunamadı.")
+        raise ValueError(L("Güncelleme için zorunlu SHA256 doğrulama bilgisi bulunamadı."))
 
     temp_dir = tempfile.mkdtemp(prefix="taxclip-update-")
     filename = _safe_download_filename(download_url)
@@ -367,7 +365,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
             
             total_size = int(response.headers.get('content-length', 0) or 0)
             if total_size < 0 or total_size > MAX_UPDATE_BYTES:
-                raise ValueError("Güncelleme dosyası izin verilen boyutu aşıyor.")
+                raise ValueError(L("Güncelleme dosyası izin verilen boyutu aşıyor."))
             downloaded = 0
             
             with open(file_path, 'wb') as f:
@@ -376,7 +374,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
                         f.write(chunk)
                         downloaded += len(chunk)
                         if downloaded > MAX_UPDATE_BYTES:
-                            raise ValueError("Güncelleme dosyası izin verilen boyutu aşıyor.")
+                            raise ValueError(L("Güncelleme dosyası izin verilen boyutu aşıyor."))
                         if total_size and progress_callback:
                             percent = int(downloaded * 100 / total_size)
                             progress_callback(percent)
@@ -386,7 +384,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
                 _validate_download_url(response.geturl())
                 total_size = int(response.headers.get('Content-Length', 0) or 0)
                 if total_size < 0 or total_size > MAX_UPDATE_BYTES:
-                    raise ValueError("Güncelleme dosyası izin verilen boyutu aşıyor.")
+                    raise ValueError(L("Güncelleme dosyası izin verilen boyutu aşıyor."))
                 downloaded = 0
                 
                 with open(file_path, 'wb') as f:
@@ -397,7 +395,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
                         f.write(chunk)
                         downloaded += len(chunk)
                         if downloaded > MAX_UPDATE_BYTES:
-                            raise ValueError("Güncelleme dosyası izin verilen boyutu aşıyor.")
+                            raise ValueError(L("Güncelleme dosyası izin verilen boyutu aşıyor."))
                         if total_size and progress_callback:
                             percent = int(downloaded * 100 / total_size)
                             progress_callback(percent)
@@ -411,7 +409,7 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
                 print(f"[UPDATER] SHA256 dosyası alınamadı: {e}")
 
         if not expected:
-            raise ValueError("Güncelleme dosyasına ait SHA256 değeri doğrulanamadı.")
+            raise ValueError(L("Güncelleme dosyasına ait SHA256 değeri doğrulanamadı."))
         if expected:
             if not verify_file_sha256(file_path, expected):
                 try:
@@ -419,8 +417,8 @@ def download_update(download_url: str, progress_callback=None, sha256_url: str =
                 except Exception:
                     pass
                 raise ValueError(
-                    "Güncelleme dosyası bütünlük kontrolünden geçemedi (SHA256 uyuşmazlığı). "
-                    "Kurulum iptal edildi."
+                    L("Güncelleme dosyası bütünlük kontrolünden geçemedi (SHA256 uyuşmazlığı). "
+                    "Kurulum iptal edildi.")
                 )
             print("[UPDATER] SHA256 doğrulaması başarılı")
 
@@ -445,7 +443,7 @@ def apply_update(file_path: str) -> bool:
         update_path = Path(file_path).resolve(strict=True)
         if update_path.suffix.lower() == '.exe':
             if not verify_windows_authenticode(str(update_path)):
-                raise ValueError("Güncelleme EXE dosyasının dijital imzası geçerli değil.")
+                raise ValueError(L("Güncelleme EXE dosyasının dijital imzası geçerli değil."))
             # Installer'ı shell olmadan çalıştır
             subprocess.Popen([str(update_path)], shell=False)
             return True
@@ -501,7 +499,7 @@ class Updater(QObject):
     
     def _on_check_failed(self, error: str):
         """Kontrol başarısız"""
-        self.update_failed.emit(f"Güncelleme kontrolü başarısız: {error}")
+        self.update_failed.emit(L('Güncelleme kontrolü başarısız: {0}').format(error))
     
     def _on_no_update(self):
         """Güncelleme yok"""
@@ -513,7 +511,7 @@ class Updater(QObject):
             update_info = self._pending_update
         
         if not update_info or not update_info.get('download_url'):
-            self.update_failed.emit("İndirme URL'si bulunamadı")
+            self.update_failed.emit(L("İndirme URL'si bulunamadı"))
             return
         
         if self._downloader_thread and self._downloader_thread.isRunning():
@@ -537,7 +535,7 @@ class Updater(QObject):
             from PySide6.QtWidgets import QApplication
             QApplication.quit()
         else:
-            self.update_failed.emit("Güncelleme uygulanamadı")
+            self.update_failed.emit(L("Güncelleme uygulanamadı"))
 
 
 def show_update_dialog(parent, update_info: dict, updater: Updater) -> bool:
@@ -545,24 +543,24 @@ def show_update_dialog(parent, update_info: dict, updater: Updater) -> bool:
     from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTextEdit
     
     dialog = QDialog(parent)
-    dialog.setWindowTitle("🔄 Güncelleme Mevcut")
+    dialog.setWindowTitle(L("🔄 Güncelleme Mevcut"))
     dialog.setMinimumWidth(450)
     dialog.setModal(True)
     
     layout = QVBoxLayout(dialog)
     
     # Başlık
-    title_label = QLabel(f"<h3>TaxClip v{update_info['version']} hazır!</h3>")
+    title_label = QLabel(L('<h3>TaxClip v{0} hazır!</h3>').format(update_info['version']))
     layout.addWidget(title_label)
     
     # Mevcut versiyon
-    current_label = QLabel(f"Mevcut versiyon: v{updater.current_version}")
+    current_label = QLabel(L('Mevcut versiyon: v{0}').format(updater.current_version))
     current_label.setStyleSheet("color: gray;")
     layout.addWidget(current_label)
     
     # Release notes
     if update_info.get('release_notes'):
-        notes_label = QLabel("<b>Yenilikler:</b>")
+        notes_label = QLabel(L("<b>Yenilikler:</b>"))
         layout.addWidget(notes_label)
         
         notes_text = QTextEdit()
@@ -574,13 +572,13 @@ def show_update_dialog(parent, update_info: dict, updater: Updater) -> bool:
     # Butonlar
     btn_layout = QHBoxLayout()
     
-    btn_later = QPushButton("Daha Sonra")
+    btn_later = QPushButton(L("Daha Sonra"))
     btn_later.clicked.connect(dialog.reject)
     btn_layout.addWidget(btn_later)
     
     btn_layout.addStretch()
     
-    btn_update = QPushButton("🔄 Şimdi Güncelle")
+    btn_update = QPushButton(L("🔄 Şimdi Güncelle"))
     btn_update.setStyleSheet("background-color: #4CAF50; color: white; font-weight: bold;")
     btn_update.clicked.connect(dialog.accept)
     btn_layout.addWidget(btn_update)
@@ -589,15 +587,15 @@ def show_update_dialog(parent, update_info: dict, updater: Updater) -> bool:
     
     if dialog.exec() == QDialog.Accepted:
         # Progress dialog
-        progress = QProgressDialog("Güncelleme indiriliyor...", "İptal", 0, 100, parent)
-        progress.setWindowTitle("Güncelleme")
+        progress = QProgressDialog(L("Güncelleme indiriliyor..."), L("İptal"), 0, 100, parent)
+        progress.setWindowTitle(L("Güncelleme"))
         progress.setWindowModality(Qt.WindowModal)
         progress.setAutoClose(True)
         progress.setMinimumDuration(0)
         
         updater.update_progress.connect(progress.setValue)
         updater.update_finished.connect(progress.accept)
-        updater.update_failed.connect(lambda msg: QMessageBox.critical(parent, "Hata", msg))
+        updater.update_failed.connect(lambda msg: QMessageBox.critical(parent, L("Hata"), msg))
         
         updater.download_and_install(update_info)
         progress.exec()

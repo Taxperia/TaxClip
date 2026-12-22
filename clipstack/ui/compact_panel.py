@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from ..storage import ClipItemType, Storage
 from ..utils import copy_to_clipboard_safely
 from ..sensitive_detector import ensure_sensitive_access, requires_sensitive_access
+from ..i18n import L
 
 
 class CompactPanel(QWidget):
@@ -25,7 +26,7 @@ class CompactPanel(QWidget):
         super().__init__(parent)
         self.storage = storage
         self.settings = settings
-        self.setWindowTitle("TaxClip — Hızlı Pano")
+        self.setWindowTitle(L("TaxClip — Hızlı Pano"))
         self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_ShowWithoutActivating, False)
         self.resize(360, 420)
@@ -35,10 +36,10 @@ class CompactPanel(QWidget):
         lay.setSpacing(8)
 
         header = QHBoxLayout()
-        title = QLabel("Son öğeler")
+        title = QLabel(L("Son öğeler"))
         title.setStyleSheet("font-weight: 700; font-size: 14px;")
         header.addWidget(title, 1)
-        self.btn_full = QPushButton("Gelişmiş görünüm")
+        self.btn_full = QPushButton(L("Gelişmiş görünüm"))
         self.btn_full.clicked.connect(self.open_full_requested.emit)
         header.addWidget(self.btn_full)
         lay.addLayout(header)
@@ -48,7 +49,7 @@ class CompactPanel(QWidget):
         self.list.itemActivated.connect(self._on_activate)
         lay.addWidget(self.list, 1)
 
-        hint = QLabel("↑↓ seç · Enter kopyala · Ctrl+Enter yapıştır · Esc kapat · Alt+1-9")
+        hint = QLabel(L("↑↓ seç · Enter kopyala · Ctrl+Enter yapıştır · Esc kapat · Alt+1-9"))
         hint.setStyleSheet("color:#888; font-size:11px;")
         hint.setWordWrap(True)
         lay.addWidget(hint)
@@ -74,18 +75,18 @@ class CompactPanel(QWidget):
 
     def _label_for(self, row: dict) -> str:
         if self._row_requires_sensitive_access(row):
-            return "🔒 Hassas içerik"
+            return L("🔒 Hassas içerik")
         t = ClipItemType(row.get("item_type", 1))
         title = row.get("custom_title") or ""
         if title:
             return title
         if t == ClipItemType.IMAGE:
-            return "🖼 Görsel"
+            return L("🖼 Görsel")
         if t == ClipItemType.FILE:
             text = row.get("text_content") or ""
-            return f"📎 Dosya — {text[:40]}"
+            return L('📎 Dosya — {0}').format(text[:40])
         text = (row.get("text_content") or row.get("html_content") or "").replace("\n", " ")
-        return (text[:60] + "…") if len(text) > 60 else (text or "(boş)")
+        return (text[:60] + "…") if len(text) > 60 else (text or L("(boş)"))
 
     def _current_row(self) -> Optional[dict]:
         item = self.list.currentItem()

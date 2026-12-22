@@ -17,7 +17,7 @@ import requests
 from ..sensitive_detector import ensure_sensitive_access, requires_sensitive_access
 from ..utils import resource_path, copy_to_clipboard_safely, svg_icon
 from ..storage import ClipItemType
-from ..i18n import i18n
+from ..i18n import i18n, L
 
 # Paylaşım için izin verilen sunucu host'ları
 _ALLOWED_SHARE_HOSTS = frozenset({
@@ -32,37 +32,36 @@ def validate_share_server_url(url: str) -> tuple[bool, str]:
     """Paylaşım sunucu URL'sini whitelist ile doğrula."""
     raw = (url or "").strip()
     if not raw:
-        return False, "Paylaşım sunucu adresi boş."
+        return False, L("Paylaşım sunucu adresi boş.")
     try:
         parsed = urlparse(raw)
     except Exception:
-        return False, "Geçersiz paylaşım sunucu adresi."
+        return False, L("Geçersiz paylaşım sunucu adresi.")
 
     scheme = (parsed.scheme or "").lower()
     host = (parsed.hostname or "").lower()
     try:
         port = parsed.port
     except ValueError:
-        return False, "Paylaşım sunucusunun portu geçersiz."
+        return False, L("Paylaşım sunucusunun portu geçersiz.")
 
     if scheme not in ("https", "http"):
-        return False, "Paylaşım sunucusu yalnızca http/https olabilir."
+        return False, L("Paylaşım sunucusu yalnızca http/https olabilir.")
 
     if parsed.username is not None or parsed.password is not None:
-        return False, "Paylaşım sunucusu adresinde kullanıcı bilgisi bulunamaz."
+        return False, L("Paylaşım sunucusu adresinde kullanıcı bilgisi bulunamaz.")
 
     # localhost dışında HTTPS zorunlu
     if host not in ("localhost", "127.0.0.1") and scheme != "https":
-        return False, "Uzak paylaşım sunucusu HTTPS olmalıdır."
+        return False, L("Uzak paylaşım sunucusu HTTPS olmalıdır.")
 
     if host not in _ALLOWED_SHARE_HOSTS:
         return False, (
-            f"İzin verilmeyen paylaşım sunucusu: {host}\n"
-            f"İzin verilenler: {', '.join(sorted(_ALLOWED_SHARE_HOSTS))}"
+            L('İzin verilmeyen paylaşım sunucusu: {0}\nİzin verilenler: {1}').format(host, ', '.join(sorted(_ALLOWED_SHARE_HOSTS)))
         )
 
     if host not in ("localhost", "127.0.0.1") and port not in (None, 443):
-        return False, "Uzak paylaşım sunucusu yalnızca standart HTTPS portunu kullanabilir."
+        return False, L("Uzak paylaşım sunucusu yalnızca standart HTTPS portunu kullanabilir.")
 
     # Path traversal / beklenmeyen path kontrolü
     base = f"{scheme}://{parsed.netloc}".rstrip("/")
@@ -266,7 +265,7 @@ class ItemPreviewDialog(QDialog):
         v.addWidget(body, 1)
 
         if not self._sensitive_access_granted:
-            msg = QLabel("Bu içerik hassas veri içeriyor. Görüntülemek veya kopyalamak için doğrulama gerekli.")
+            msg = QLabel(L("Bu içerik hassas veri içeriyor. Görüntülemek veya kopyalamak için doğrulama gerekli."))
             msg.setObjectName("PreviewMessage")
             msg.setWordWrap(True)
             msg.setAlignment(Qt.AlignCenter)
@@ -372,18 +371,18 @@ class ItemPreviewDialog(QDialog):
     def _meta_text(self) -> str:
         parts = []
         if self.item_type == ClipItemType.IMAGE:
-            parts.append("Görsel")
+            parts.append(L("Görsel"))
             blob = row_val(self.row, "image_blob")
             if blob is not None:
                 pm = QPixmap()
                 if pm.loadFromData(QByteArray(blob)):
                     parts.append(f"{pm.width()}×{pm.height()}")
         elif self.item_type in (ClipItemType.TEXT, ClipItemType.HTML):
-            parts.append("Metin")
+            parts.append(L("Metin"))
             if self._sensitive_access_granted if hasattr(self, "_sensitive_access_granted") else True:
-                parts.append(f"{len(self._plain_text())} karakter")
+                parts.append(L('{0} karakter').format(len(self._plain_text())))
         elif self.item_type == ClipItemType.FILE:
-            parts.append("Dosya")
+            parts.append(L("Dosya"))
         created = str(row_val(self.row, "created_at", "") or "")
         if created:
             try:
@@ -422,7 +421,7 @@ class ItemPreviewDialog(QDialog):
 
     def _flash_copied(self):
         self.btn_copy.setIcon(_paint_icon("check", QColor(self._accent)))
-        self.btn_copy.setToolTip("Kopyalandı")
+        self.btn_copy.setToolTip(L("Kopyalandı"))
         QTimer.singleShot(1300, lambda: (
             self.btn_copy.setIcon(svg_icon("assets/icons/copy.svg")),
             self.btn_copy.setToolTip(self._tr("preview.copy", "Kopyala")),
@@ -487,7 +486,7 @@ class ItemPreviewDialog(QDialog):
             s = i18n.t(key)
         except Exception:
             s = ""
-        return s if s and s != key else fallback
+        return s if s and s != key else L(fallback)
 
     def _build_sensitive_probe_text(self) -> str:
         if self.item_type in (ClipItemType.TEXT, ClipItemType.HTML):
@@ -509,8 +508,8 @@ class ItemPreviewDialog(QDialog):
         if not self._sensitive_access_granted:
             QMessageBox.warning(
                 self,
-                "Erişim Engellendi",
-                "Bu içerik hassas veri içeriyor. Önce doğrulama gerekli."
+                L("Erişim Engellendi"),
+                L("Bu içerik hassas veri içeriyor. Önce doğrulama gerekli.")
             )
             return
         if self.item_type in (ClipItemType.TEXT, ClipItemType.HTML):
@@ -539,8 +538,8 @@ class ItemPreviewDialog(QDialog):
         if not self._sensitive_access_granted:
             QMessageBox.warning(
                 self,
-                "Erişim Engellendi",
-                "Bu içerik hassas veri içeriyor. Önce doğrulama gerekli."
+                L("Erişim Engellendi"),
+                L("Bu içerik hassas veri içeriyor. Önce doğrulama gerekli.")
             )
             return
         # Sunucu ve API anahtarı ayarlardan
@@ -549,19 +548,19 @@ class ItemPreviewDialog(QDialog):
 
         ok_url, share_base = validate_share_server_url(share_server)
         if not ok_url:
-            QMessageBox.warning(self, "Güvenlik", share_base)
+            QMessageBox.warning(self, L("Güvenlik"), share_base)
             return
 
         # Süre seçimi
-        durations = [("Sınırsız", 0), ("3 gün", 3), ("7 gün", 7), ("14 gün", 14), ("30 gün", 30)]
+        durations = [(L("Sınırsız"), 0), (L("3 gün"), 3), (L("7 gün"), 7), (L("14 gün"), 14), (L("30 gün"), 30)]
         duration_names = [d[0] for d in durations]
-        duration_idx, ok = QInputDialog.getItem(self, "Paylaşım Süresi", "Ne kadar saklansın?", duration_names, 0, False)
+        duration_idx, ok = QInputDialog.getItem(self, L("Paylaşım Süresi"), L("Ne kadar saklansın?"), duration_names, 0, False)
         if not ok:
             return
         duration = durations[duration_names.index(duration_idx)][1]
 
         # Şifre iste (isteğe bağlı)
-        ask_pw, ok = QInputDialog.getText(self, "Şifreli paylaş?", "Paylaşım şifresi (boş bırakılırsa şifresiz olur):", QLineEdit.Password)
+        ask_pw, ok = QInputDialog.getText(self, L("Şifreli paylaş?"), L("Paylaşım şifresi (boş bırakılırsa şifresiz olur):"), QLineEdit.Password)
         if not ok:
             return
         password = ask_pw.strip() if ask_pw else None
@@ -585,6 +584,6 @@ class ItemPreviewDialog(QDialog):
             url = data["url"]
             from PySide6.QtWidgets import QApplication
             QApplication.clipboard().setText(url)
-            QMessageBox.information(self, "Paylaşıldı", f"Paylaşım linki panoya kopyalandı:\n{url}")
+            QMessageBox.information(self, L("Paylaşıldı"), L('Paylaşım linki panoya kopyalandı:\n{0}').format(url))
         except Exception as e:
-            QMessageBox.warning(self, "Hata", f"Paylaşım başarısız:\n{e}")
+            QMessageBox.warning(self, L("Hata"), L('Paylaşım başarısız:\n{0}').format(e))

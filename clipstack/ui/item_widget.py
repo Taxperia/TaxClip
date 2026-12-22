@@ -20,7 +20,7 @@ from ..sensitive_detector import ensure_sensitive_access, requires_sensitive_acc
 from ..smart_content import analyze_text, describe_paths, ContentKind, detect_language
 from .card_common import highlight_code as _highlight_code, apply_card_view_mode, CARD_W, CARD_H, LIST_H
 from ..utils import resource_path, svg_icon
-from ..i18n import i18n
+from ..i18n import i18n, L
 
 
 # _highlight_code card_common'dan geliyor
@@ -107,7 +107,7 @@ class ItemWidget(QWidget):
 
         self.btn_more = QToolButton()
         self.btn_more.setObjectName("MoreButton")
-        self.btn_more.setToolTip("Diğer")
+        self.btn_more.setToolTip(L("Diğer"))
         self.btn_more.setAutoRaise(True)
         self.btn_more.setStyleSheet("background: transparent; border: none;")
         try:
@@ -131,9 +131,9 @@ class ItemWidget(QWidget):
 
         custom_title = self._row("custom_title") or ""
         if self._requires_sensitive_access:
-            self.lbl_title.setText("Hassas veri")
+            self.lbl_title.setText(L("Hassas veri"))
             self.preview.setTextFormat(Qt.PlainText)
-            self.preview.setText("Görüntülemek için açın")
+            self.preview.setText(L("Görüntülemek için açın"))
             self._set_type_icon("lock")
             self._char_count = 0
         elif self.item_type == ClipItemType.FILE:
@@ -141,7 +141,7 @@ class ItemWidget(QWidget):
         elif self.item_type in (ClipItemType.TEXT, ClipItemType.HTML):
             self._render_text_card(custom_title)
         elif self.item_type == ClipItemType.IMAGE:
-            self.lbl_title.setText(custom_title or "Görsel")
+            self.lbl_title.setText(custom_title or L("Görsel"))
             self._set_type_icon("image")
             blob = self._row("image_blob")
             pm = QPixmap()
@@ -169,7 +169,7 @@ class ItemWidget(QWidget):
         date_str = self._format_date(str(self._row("created_at", "") or ""))
         meta_bits = [date_str]
         if self._char_count > 0:
-            meta_bits.append(f"{self._char_count} kr")
+            meta_bits.append(L('{0} kr').format(self._char_count))
         source = self._row("source_app") or ""
         if source:
             meta_bits.append(source.replace(".exe", "")[:12])
@@ -260,7 +260,7 @@ class ItemWidget(QWidget):
         except Exception:
             self._file_paths = [raw] if raw else []
         count = len(self._file_paths)
-        self.lbl_title.setText(custom_title or (f"{count} dosya" if count != 1 else Path(self._file_paths[0]).name))
+        self.lbl_title.setText(custom_title or (L('{0} dosya').format(count) if count != 1 else Path(self._file_paths[0]).name))
         self._set_type_icon("file")
         self.preview_text = "\n".join(self._file_paths)
         self.preview.setTextFormat(Qt.PlainText)
@@ -335,7 +335,7 @@ class ItemWidget(QWidget):
             v = i18n.t(key)
         except Exception:
             v = ""
-        return v if v and v != key else fallback
+        return v if v and v != key else L(fallback)
 
     def _row(self, key: str, default=None):
         try:
@@ -371,8 +371,8 @@ class ItemWidget(QWidget):
             return True
         QMessageBox.warning(
             self,
-            "Erişim Engellendi",
-            "Bu içerik hassas veri içeriyor. Görüntülemek veya kopyalamak için doğrulama gerekli."
+            L("Erişim Engellendi"),
+            L("Bu içerik hassas veri içeriyor. Görüntülemek veya kopyalamak için doğrulama gerekli.")
         )
         return False
 
@@ -404,43 +404,43 @@ class ItemWidget(QWidget):
 
     def _show_context_menu(self, global_pos):
         menu = QMenu(self)
-        menu.addAction("Kopyala", self._copy)
-        menu.addAction("Genişlet", self._expand)
+        menu.addAction(L("Kopyala"), self._copy)
+        menu.addAction(L("Genişlet"), self._expand)
         menu.addSeparator()
 
         pinned = bool(self._row("pinned", False))
-        menu.addAction("Sabitlemeyi kaldır" if pinned else "Sabitle", lambda: self.on_pin_toggled.emit(self.row_id, not pinned))
-        menu.addAction("Favori değiştir", lambda: self.btn_fav.toggle())
+        menu.addAction(L("Sabitlemeyi kaldır") if pinned else L("Sabitle"), lambda: self.on_pin_toggled.emit(self.row_id, not pinned))
+        menu.addAction(L("Favori değiştir"), lambda: self.btn_fav.toggle())
 
         if self.item_type in (ClipItemType.TEXT, ClipItemType.HTML):
-            menu.addAction("Snippet olarak kaydet", lambda: self.on_save_snippet.emit(self.row_id))
+            menu.addAction(L("Snippet olarak kaydet"), lambda: self.on_save_snippet.emit(self.row_id))
 
-        menu.addAction("İsim ver…", self._rename)
-        menu.addAction("Koleksiyona ekle…", self._set_collection)
-        menu.addAction("Etiket ekle…", self._set_tags)
+        menu.addAction(L("İsim ver…"), self._rename)
+        menu.addAction(L("Koleksiyona ekle…"), self._set_collection)
+        menu.addAction(L("Etiket ekle…"), self._set_tags)
         menu.addSeparator()
 
         if self.item_type == ClipItemType.FILE and self._file_paths:
-            menu.addAction("Dosyayı aç", self._open_file)
-            menu.addAction("Klasörde göster", self._reveal_in_explorer)
-            menu.addAction("Yolu kopyala", self._copy_paths_text)
+            menu.addAction(L("Dosyayı aç"), self._open_file)
+            menu.addAction(L("Klasörde göster"), self._reveal_in_explorer)
+            menu.addAction(L("Yolu kopyala"), self._copy_paths_text)
         elif self._smart:
             if self._smart.kind == ContentKind.URL:
-                menu.addAction("Tarayıcıda aç", lambda: QDesktopServices.openUrl(QUrl(self._smart.meta["url"])))
+                menu.addAction(L("Tarayıcıda aç"), lambda: QDesktopServices.openUrl(QUrl(self._smart.meta["url"])))
             elif self._smart.kind == ContentKind.EMAIL:
-                menu.addAction("E-posta gönder", lambda: QDesktopServices.openUrl(QUrl(f"mailto:{self._smart.meta['email']}")))
+                menu.addAction(L("E-posta gönder"), lambda: QDesktopServices.openUrl(QUrl(f"mailto:{self._smart.meta['email']}")))
             elif self._smart.kind == ContentKind.JSON:
-                menu.addAction("Biçimlendirilmiş kopyala", lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.meta.get("pretty", ""))))
-                menu.addAction("Küçültülmüş kopyala", lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.meta.get("compact", ""))))
+                menu.addAction(L("Biçimlendirilmiş kopyala"), lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.meta.get("pretty", ""))))
+                menu.addAction(L("Küçültülmüş kopyala"), lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.meta.get("compact", ""))))
             elif self._smart.kind == ContentKind.HEX_COLOR:
-                menu.addAction("RGB kopyala", lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.summary)))
+                menu.addAction(L("RGB kopyala"), lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self._smart.summary)))
             elif self._smart.kind == ContentKind.FILE_PATH:
-                menu.addAction("Konumu aç", lambda: self._run_sensitive_action(lambda: self._reveal_path(self._smart.meta.get("path", ""))))
+                menu.addAction(L("Konumu aç"), lambda: self._run_sensitive_action(lambda: self._reveal_path(self._smart.meta.get("path", ""))))
             elif self._smart.kind == ContentKind.MARKDOWN:
-                menu.addAction("Düz metin kopyala", lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self.preview_text or "")))
+                menu.addAction(L("Düz metin kopyala"), lambda: self._run_sensitive_action(lambda: QApplication.clipboard().setText(self.preview_text or "")))
 
         menu.addSeparator()
-        menu.addAction("Sil", self._delete)
+        menu.addAction(L("Sil"), self._delete)
         menu.exec(global_pos)
 
     def _run_sensitive_action(self, callback):
@@ -450,7 +450,7 @@ class ItemWidget(QWidget):
 
     def _rename(self):
         current = self._row("custom_title") or ""
-        name, ok = QInputDialog.getText(self, "İsim ver", "Kart adı:", text=current)
+        name, ok = QInputDialog.getText(self, L("İsim ver"), L("Kart adı:"), text=current)
         if ok:
             storage = getattr(self.window(), "storage", None)
             if storage:
@@ -458,9 +458,9 @@ class ItemWidget(QWidget):
                 self.on_meta_changed.emit(self.row_id)
 
     def _set_collection(self):
-        presets = ["Kodlar", "Adresler", "Cevaplar", "Komutlar", ""]
+        presets = [L("Kodlar"), L("Adresler"), L("Cevaplar"), L("Komutlar"), ""]
         current = self._row("collection") or ""
-        name, ok = QInputDialog.getItem(self, "Koleksiyon", "Koleksiyon seç/yaz:", presets, 0, True)
+        name, ok = QInputDialog.getItem(self, L("Koleksiyon"), L("Koleksiyon seç/yaz:"), presets, 0, True)
         if ok:
             storage = getattr(self.window(), "storage", None)
             if storage:
@@ -469,7 +469,7 @@ class ItemWidget(QWidget):
 
     def _set_tags(self):
         current = self._row("tags") or ""
-        tags, ok = QInputDialog.getText(self, "Etiketler", "Virgülle ayırın:", text=current)
+        tags, ok = QInputDialog.getText(self, L("Etiketler"), L("Virgülle ayırın:"), text=current)
         if ok:
             storage = getattr(self.window(), "storage", None)
             if storage:
@@ -487,15 +487,15 @@ class ItemWidget(QWidget):
         if Path(path).suffix.lower() in dangerous_extensions:
             answer = QMessageBox.question(
                 self,
-                "Çalıştırılabilir dosya",
-                "Bu dosya kod çalıştırabilir. Açmak istediğinizden emin misiniz?",
+                L("Çalıştırılabilir dosya"),
+                L("Bu dosya kod çalıştırabilir. Açmak istediğinizden emin misiniz?"),
                 QMessageBox.Yes | QMessageBox.No,
                 QMessageBox.No,
             )
             if answer != QMessageBox.Yes:
                 return
         if not Path(path).exists():
-            QMessageBox.warning(self, "Dosya", "Dosya artık mevcut değil.")
+            QMessageBox.warning(self, L("Dosya"), L("Dosya artık mevcut değil."))
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
@@ -506,7 +506,7 @@ class ItemWidget(QWidget):
     def _reveal_path(self, path: str):
         p = Path(path)
         if not p.exists():
-            QMessageBox.warning(self, "Dosya", "Dosya artık mevcut değil.")
+            QMessageBox.warning(self, L("Dosya"), L("Dosya artık mevcut değil."))
             return
         if sys.platform == "win32":
             explorer = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "explorer.exe"

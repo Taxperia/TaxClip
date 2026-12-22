@@ -65,6 +65,30 @@ def get_clipboard_owner_process_name() -> Optional[str]:
         return None
 
 
+# Parola yöneticilerinin "bunu kaydetme" işaretleri
+CLIPBOARD_IGNORE_FORMATS = (
+    "ExcludeClipboardContentFromMonitorProcessing",
+    "Clipboard Viewer Ignore",
+)
+
+
+def clipboard_has_ignore_format() -> bool:
+    """Panodaki içerik, izleyicilerden gizlenmek üzere işaretlenmiş mi?"""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        user32 = ctypes.windll.user32
+        for name in CLIPBOARD_IGNORE_FORMATS:
+            fmt = user32.RegisterClipboardFormatW(name)
+            if fmt and user32.IsClipboardFormatAvailable(fmt):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def get_clipboard_sequence_number() -> Optional[int]:
     """Windows pano sıra numarası; her pano değişiminde artar."""
     if sys.platform != "win32":

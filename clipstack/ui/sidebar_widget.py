@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from .. import __app_name__, __version__
 from ..utils import icon_pixmap, svg_icon, resource_path
+from ..i18n import L
 
 
 NAV_ITEMS = [
@@ -156,7 +157,7 @@ class AppSidebar(QWidget):
         self.nav_layout.setSpacing(2)
 
         for key, label, icon in NAV_ITEMS:
-            btn = SidebarNavButton(key, label, icon)
+            btn = SidebarNavButton(key, L(label), icon)
             btn.clicked.connect(lambda checked=False, k=key: self._on_nav(k))
             self.nav_layout.addWidget(btn)
             self._buttons[key] = btn
@@ -184,7 +185,7 @@ class AppSidebar(QWidget):
         except Exception:
             pass
         settings_lay.addWidget(self.settings_icon)
-        self.settings_text = QLabel("Ayarlar")
+        self.settings_text = QLabel(L("Ayarlar"))
         self.settings_text.setAttribute(Qt.WA_TransparentForMouseEvents)
         settings_lay.addWidget(self.settings_text, 1)
         self.btn_settings.setText("")

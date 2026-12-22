@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QSizePolicy,
 )
+from ..i18n import L
 
 
 SETTINGS_STYLE = """
@@ -916,6 +917,7 @@ def make_browse_button(tooltip: str = "Gözat", color: str | None = None) -> QPu
     """Giriş alanıyla aynı yükseklikte, klasör ikonlu gözat butonu."""
     btn = QPushButton()
     btn.setObjectName("BrowseButton")
+    tooltip = L(tooltip)
     btn.setFixedSize(38, 38)
     btn.setCursor(Qt.CursorShape.PointingHandCursor)
     btn.setToolTip(tooltip)
